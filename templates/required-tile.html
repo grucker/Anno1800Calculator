@@ -1,0 +1,9 @@
+<div class="ui-tier-unit ui-required-resource" data-bind="css: {'is-import': $data.isImport}, attr: {title: $data.product.name() + ($data.isImport ? ' (' + $root.texts.importFromOtherRegion.name() + ')' : '') + ': ' + $root.texts.requiredResourcesDescription.name()}">
+    <div class="ui-tier-unit-icon">
+        <img class="icon-tile" data-bind="attr: { src: $data.product.icon ? $data.product.icon : null, alt: $data.product.name }">
+        <img class="ui-required-resource-import icon-sm" src="../icons/icon_shiptrade.png" data-bind="visible: $data.isImport" />
+    </div>
+    <div class="ui-fchain-item-count">
+        <span data-bind="text: formatNumber($data.amount)"></span><span class="ui-required-resource-unit"> t/min</span>
+    </div>
+</div>

@@ -17,30 +17,9 @@
 
         <div class="ui-fchain-item-attribute-group">
             <div>
-                <!-- buildings display for non-construction products -->
-                <div class="ui-fchain-item-count" data-bind="if: !$data.editable()">
-                    <div href="#" data-toggle="tooltip" data-bind="attr: {'title' : $root.texts.requiredNumberOfBuildings.name}">
-                        <span data-bind="text: $root.settings.decimalsForBuildings.checked() ? formatNumber($data.instance().buildings()) : Math.ceil( $data.instance().buildings() - 0.01)"></span>
-                        <span>x</span>
-                    </div>
-                </div>
-
-                <!-- existing buildings input for non-construction products -->
-                <div class="ui-fchain-item-count" data-bind="if: !$data.editable() && $root.settings.missingBuildingsHighlight.checked() && (!$data.instance().region || !$data.instance().island.region || $data.instance().region === $data.instance().island.region)">
+                <!-- built buildings input -->
+                <div class="ui-fchain-item-count" data-bind="if: $data.instance().canBeBuiltOnIsland">
                     <div href="#" data-toggle="tooltip" data-bind="attr: {'title' : $root.texts.existingNumberOfBuildings.name}">
-                        <span data-bind="text: $root.texts.existingNumberOfBuildingsIs.name"></span>
-                        <span data-bind="text: $data.instance().existingBuildings()"></span>
-                        <span>x</span>
-                        <div class="btn-group" role="group">
-                            <button type="button" class="btn btn-secondary" data-bind="click: () => $data.instance().existingBuildings(parseInt($data.instance().existingBuildings())+1)" style="padding: 0em 0.25em 0em 0.25em; font-size: unset;">+</button>
-                            <button type="button" class="btn btn-secondary" data-bind="click: () => $data.instance().existingBuildings(parseInt($data.instance().existingBuildings())-1), enable: $data.instance().existingBuildings() >= 1" style="padding: 0em 0.25em 0em 0.25em; font-size: unset;">-</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- buildings input for construction material -->
-                <div class="ui-fchain-item-count" data-bind="if: $data.editable() && (!$data.instance().region || !$data.instance().island.region || $data.instance().region === $data.instance().island.region)">
-                    <div href="#" data-toggle="tooltip" data-bind="attr: {'title' : $root.texts.requiredNumberOfBuildings.name}">
 
                         <div class="input-group input-group-sm mb-3 spinner">
                             <input class="form-control" type="number" value="0" step="1" min="0" data-bind="value:  $data.instance().existingBuildings, attr: {id: $data.guid + '-existingBuildings-input'}" />
@@ -50,15 +29,6 @@
                             </div>
                         </div>
 
-                    </div>
-                </div>
-
-                <!-- required buildings display for construction materials -->
-                <div class="ui-fchain-item-count" data-bind="if: $data.editable() &&  $data.instance().buildings() > $data.instance().existingBuildings()">
-                    <div href="#" data-toggle="tooltip" data-bind="attr: {'title' : $root.texts.requiredNumberOfBuildingsDescription.name}" style="display: flex">
-                        <span data-bind="text: $root.texts.requiredNumberOfBuildings.name"></span>
-                        <span data-bind="text: $root.settings.decimalsForBuildings.checked() ? formatNumber( $data.instance().buildings()) : Math.ceil( $data.instance().buildings() - 0.01)"></span>
-                        <span>x</span>
                     </div>
                 </div>
             </div>
@@ -123,7 +93,10 @@
             <!-- amount -->
             <div>
                 <div class="ui-fchain-item-amount" href="#" data-toggle="tooltip" data-bind="attr: {'title' : $root.texts.tonsPerMinute.name}">
-                    <div class="ui-fchain-item-load"><span data-bind="text: formatNumber($data.instance().outputAmount())"></span><span> t/min</span></div>
+                    <div class="ui-fchain-item-load"><span data-bind="text: formatNumber($data.instance().builtOutputAmount())"></span><span> t/min</span></div>
+                </div>
+                <div class="ui-fchain-item-overproduction" data-bind="if: $data.instance().overProduction() > ACCURACY, attr: {'title' : $root.texts.overproduction.name}">
+                    <span data-bind="text: formatNumber($data.instance().overProduction(), true)"></span><span> t/min</span>
 
                 </div>
             </div>

@@ -539,6 +539,18 @@ export let texts = {
         english: "Overproduction",
         german: "Überproduktion"
     },
+    requiredResources: {
+        english: "Required Resources",
+        german: "Benötigte Rohstoffe"
+    },
+    requiredResourcesDescription: {
+        english: "Demand that built buildings and imports do not cover (t/min)",
+        german: "Bedarf, den gebaute Gebäude und Importe nicht decken (t/min)"
+    },
+    importFromOtherRegion: {
+        english: "Import from another region",
+        german: "Import aus einer anderen Region"
+    },
     importDeficit: {
         english: "Import deficit",
         german: "Defizit importieren"

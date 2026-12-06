@@ -1,5 +1,5 @@
 // @ts-check
-import { ALL_ISLANDS, setDefaultFixedFactories, NamedElement, Option } from './util.js'
+import { ACCURACY, ALL_ISLANDS, setDefaultFixedFactories, NamedElement, Option } from './util.js'
 import { texts } from './i18n.js'
 
 import { CommuterWorkforce, Workforce, ResidenceBuilding, PopulationLevel } from './population.js'
@@ -555,6 +555,45 @@ class Island {
 
         if (this.session)
             this.session.addIsland(this);
+
+        // goods whose demand is not covered by built buildings and imports, in t/min
+        // ordered like the building sections, construction materials last
+        this.requiredResources = ko.pureComputed(() => {
+            var construction = this.categories[1];
+            var order = this.categories.filter(c => c !== construction);
+            if (construction)
+                order.push(construction);
+
+            var seen = new Set();
+            var products = [];
+            for (var c of order)
+                for (var p of c.products)
+                    if (!seen.has(p)) {
+                        seen.add(p);
+                        products.push(p);
+                    }
+            for (var p of this.products)
+                if (!seen.has(p))
+                    products.push(p);
+
+            var result = [];
+            for (var p of products) {
+                if (!p.shortfall || !p.available())
+                    continue;
+
+                var amount = p.shortfall();
+                if (amount <= ACCURACY)
+                    continue;
+
+                var importAmount = 0;
+                for (var f of p.factories)
+                    if (!f.canBeBuiltOnIsland)
+                        importAmount += f.shortfallOutputAmount();
+
+                result.push({ product: p, amount: amount, isImport: importAmount > amount / 2 });
+            }
+            return result;
+        });
 
         this.workforceSectionVisible = ko.pureComputed(() => {
             for (var w of this.commuterPier.checked() ? this.session.workforce : this.workforce)

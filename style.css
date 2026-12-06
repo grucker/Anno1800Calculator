@@ -948,3 +948,40 @@ right connector from last child*/
     text-align: center;
     word-wrap: break-word;
 }
+
+/* required resources row */
+.ui-required-resource {
+    margin-bottom: 0.5rem;
+}
+
+.ui-required-resource .ui-tier-unit-icon {
+    position: relative;
+}
+
+.ui-required-resource .icon-tile {
+    width: 40px;
+    height: 40px;
+}
+
+.ui-required-resource-import {
+    position: absolute;
+    right: -6px;
+    bottom: -4px;
+    background: #6c757d;
+    border-radius: 50%;
+    padding: 2px;
+}
+
+.ui-required-resource.is-import .ui-fchain-item-count {
+    font-style: italic;
+}
+
+.ui-required-resource-unit {
+    font-size: 0.7rem;
+}
+
+.ui-fchain-item-overproduction {
+    color: #28a745;
+    font-size: 0.8rem;
+    text-align: center;
+}
