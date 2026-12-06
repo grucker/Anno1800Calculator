@@ -1016,11 +1016,11 @@ right connector from last child*/
     display: contents;
 }
 
-.ui-fchain-section > .ui-fchain-contents .ui-fchain-item,
-.ui-fchain-section .ui-fchain-picker {
+.ui-fchain-section .ui-fchain-item {
     float: none;
     margin: 0;
     min-height: 13rem;
+    height: auto;
     display: flex;
     flex-direction: column;
 }
