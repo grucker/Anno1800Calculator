@@ -4,17 +4,25 @@
   "version": "v11.1",
   "description": "A calculator to compute the consumption of goods in the computer game Anno 1800.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node tests/compare.js",
+    "fixtures": "node tests/make-fixtures.js",
     "build": "webpack"
   },
   "author": "Nico Höllerich",
   "license": "MIT",
   "dependencies": {
-    "webpack-cli": "^5.1.4",
     "compression-webpack-plugin": "^11.1.0",
-    "webpack": "^5.91.0",
     "html-loader": "^5.0.0",
     "knockout": "^3.5.1",
-    "knockout-amd-helpers": "^1.0.0"
+    "knockout-amd-helpers": "^1.0.0",
+    "webpack": "^5.91.0",
+    "webpack-cli": "^5.1.4"
+  },
+  "devDependencies": {
+    "bootstrap": "4.5.2",
+    "font-awesome": "^4.7.0",
+    "jquery": "3.3.1",
+    "playwright": "1.63.0",
+    "popper.js": "^1.16.1"
   }
 }

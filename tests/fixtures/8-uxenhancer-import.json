@@ -1,0 +1,266 @@
+{
+ "description": "Late-game island whose buildings and productivity come from a UXEnhancer import",
+ "island": "Test",
+ "uxImport": {
+  "100654": {
+   "existingBuildings": 8,
+   "percentBoost": 100
+  },
+  "100655": {
+   "existingBuildings": 4,
+   "percentBoost": 125
+  },
+  "100659": {
+   "existingBuildings": 1,
+   "percentBoost": 100
+  },
+  "101250": {
+   "existingBuildings": 4,
+   "percentBoost": 100
+  },
+  "135361": {
+   "existingBuildings": 1,
+   "percentBoost": 125
+  },
+  "601883": {
+   "existingBuildings": 5,
+   "percentBoost": 100
+  },
+  "601889": {
+   "existingBuildings": 10,
+   "percentBoost": 100
+  },
+  "1010262": {
+   "existingBuildings": 16,
+   "percentBoost": 125
+  },
+  "1010263": {
+   "existingBuildings": 8,
+   "percentBoost": 100
+  },
+  "1010264": {
+   "existingBuildings": 9,
+   "percentBoost": 100
+  },
+  "1010265": {
+   "existingBuildings": 7,
+   "percentBoost": 125
+  },
+  "1010266": {
+   "existingBuildings": 4,
+   "percentBoost": 100
+  },
+  "1010267": {
+   "existingBuildings": 7,
+   "percentBoost": 100
+  },
+  "1010269": {
+   "existingBuildings": 14,
+   "percentBoost": 125
+  },
+  "1010278": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "1010281": {
+   "existingBuildings": 2,
+   "percentBoost": 125
+  },
+  "1010282": {
+   "existingBuildings": 5,
+   "percentBoost": 100
+  },
+  "1010284": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "1010286": {
+   "existingBuildings": 4,
+   "percentBoost": 100
+  },
+  "1010289": {
+   "existingBuildings": 2,
+   "percentBoost": 125
+  },
+  "1010291": {
+   "existingBuildings": 8,
+   "percentBoost": 100
+  },
+  "1010292": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "1010293": {
+   "existingBuildings": 8,
+   "percentBoost": 125
+  },
+  "1010294": {
+   "existingBuildings": 7,
+   "percentBoost": 100
+  },
+  "1010295": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "1010297": {
+   "existingBuildings": 11,
+   "percentBoost": 100
+  },
+  "1010302": {
+   "existingBuildings": 2,
+   "percentBoost": 125
+  },
+  "1010303": {
+   "existingBuildings": 1,
+   "percentBoost": 100
+  },
+  "1010304": {
+   "existingBuildings": 8,
+   "percentBoost": 125
+  },
+  "1010305": {
+   "existingBuildings": 7,
+   "percentBoost": 100
+  },
+  "1010307": {
+   "existingBuildings": 3,
+   "percentBoost": 100
+  },
+  "1010308": {
+   "existingBuildings": 3,
+   "percentBoost": 125
+  },
+  "1010312": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "1010313": {
+   "existingBuildings": 5,
+   "percentBoost": 100
+  },
+  "1010314": {
+   "existingBuildings": 3,
+   "percentBoost": 125
+  },
+  "1010315": {
+   "existingBuildings": 7,
+   "percentBoost": 100
+  },
+  "1010316": {
+   "existingBuildings": 8,
+   "percentBoost": 125
+  },
+  "1010319": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "1010320": {
+   "existingBuildings": 1,
+   "percentBoost": 125
+  },
+  "1010321": {
+   "existingBuildings": 4,
+   "percentBoost": 100
+  },
+  "1010323": {
+   "existingBuildings": 4,
+   "percentBoost": 100
+  },
+  "1010324": {
+   "existingBuildings": 4,
+   "percentBoost": 125
+  },
+  "1010325": {
+   "existingBuildings": 5,
+   "percentBoost": 100
+  },
+  "1010326": {
+   "existingBuildings": 1,
+   "percentBoost": 100
+  },
+  "1010327": {
+   "existingBuildings": 5,
+   "percentBoost": 125
+  },
+  "1010328": {
+   "existingBuildings": 1,
+   "percentBoost": 100
+  },
+  "1010343": {
+   "existingBuildings": 120,
+   "percentBoost": 125
+  },
+  "1010344": {
+   "existingBuildings": 150,
+   "percentBoost": 100
+  },
+  "1010345": {
+   "existingBuildings": 120,
+   "percentBoost": 100
+  },
+  "1010346": {
+   "existingBuildings": 100,
+   "percentBoost": 125
+  },
+  "1010347": {
+   "existingBuildings": 60,
+   "percentBoost": 100
+  },
+  "1010558": {
+   "existingBuildings": 10,
+   "percentBoost": 100
+  },
+  "1010560": {
+   "existingBuildings": 6,
+   "percentBoost": 100
+  },
+  "15000000": {
+   "existingBuildings": 120,
+   "percentBoost": 100
+  },
+  "15000001": {
+   "existingBuildings": 150,
+   "percentBoost": 125
+  },
+  "15000002": {
+   "existingBuildings": 120,
+   "percentBoost": 100
+  },
+  "15000003": {
+   "existingBuildings": 110,
+   "percentBoost": 100
+  },
+  "15000004": {
+   "existingBuildings": 65,
+   "percentBoost": 125
+  },
+  "islandName": "Test"
+ },
+ "localStorage": {
+  "versionCalculator": "v11.1",
+  "settings.dlc3": "1",
+  "tradingContracts": "[]",
+  "settings.utilizeExistingFactories": "1",
+  "settings.dlc8": "1",
+  "islandName": "Test",
+  "islandNames": "[\"Test\"]",
+  "settings.dlc9": "1",
+  "Test": "{\n    \"session\": 180023,\n    \"1010240.fixedFactory\": 1010318,\n    \"1010257.fixedFactory\": 1010340,\n    \"120032.fixedFactory\": 101252,\n    \"1010216.fixedFactory\": 1010294,\n    \"1010214.fixedFactory\": 1010292,\n    \"1010206.fixedFactory\": 1010284,\n    \"tradingContracts\": \"[]\",\n    \"1010343.existingBuildings\": 120,\n    \"15000000.existingBuildings\": 120,\n    \"1010344.existingBuildings\": 150,\n    \"15000001.existingBuildings\": 150,\n    \"1010345.existingBuildings\": 120,\n    \"15000002.existingBuildings\": 120,\n    \"1010346.existingBuildings\": 100,\n    \"15000003.existingBuildings\": 110,\n    \"1010347.existingBuildings\": 60,\n    \"15000004.existingBuildings\": 65,\n    \"601883.existingBuildings\": 5,\n    \"601889.existingBuildings\": 10\n}",
+  "settings.dlc0": "1",
+  "session": "null",
+  "settings.dlc12": "1",
+  "tradeRoutes": "[]",
+  "serverAddress": "localhost",
+  "settings.dlc7": "1",
+  "npcTradeRoutes": "[]",
+  "settings.dlc10": "1",
+  "settings.dlc11": "1",
+  "contractUpgrades": "{}",
+  "settings.dlc6": "1",
+  "settings.missingBuildingsHighlight": "1",
+  "settings.dlc2": "1",
+  "settings.dlc5": "1",
+  "settings.dlc1": "1",
+  "settings.dlc4": "1"
+ }
+}

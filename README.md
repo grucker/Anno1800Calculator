@@ -17,3 +17,19 @@ An application to read population, productivities and factory count from the gam
 * License: MIT except for params.js
 * All the assets from Anno 1800 game are © by Ubisoft
 * Author: Nico Höllerich
+
+## Building and testing this fork
+
+The page loads the committed bundle `dist/calculator.bundle.js`, so any change in `js/` or `templates/` only shows up after a rebuild:
+
+```
+npm install
+npm run build      # rebuilds dist/calculator.bundle.js from js/ and templates/
+npm test           # compares this calculator against the frozen baseline copy
+```
+
+The rebuilt bundle is not byte-identical to the one NiHoel committed (newer webpack), but it computes the same numbers: `npm test` passes on it with no differences.
+
+`baseline/` is a frozen copy of v11.1 (git tag `baseline-v11.1`). Nobody edits it. `npm test` opens both copies in headless Chromium with the test islands from `tests/fixtures/`, reads residents, demand, shortfall, supply and workforce per good from `window.view`, and flags any difference above 0.001. Differences that come from the intended model change are listed with a reason in `tests/expectations.js`. `npm test -- -v` lists them too, and `npm test -- 3-old` runs only matching fixtures.
+
+The fixtures are localStorage dumps in the v11.1 save format. `npm run fixtures` regenerates them from the baseline copy.

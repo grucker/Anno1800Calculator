@@ -1,0 +1,30 @@
+{
+ "description": "Artisans and engineers on an Old World island: rum and coffee come from the New World",
+ "island": "Test",
+ "localStorage": {
+  "versionCalculator": "v11.1",
+  "settings.dlc3": "1",
+  "tradingContracts": "[]",
+  "settings.dlc8": "1",
+  "islandName": "Test",
+  "islandNames": "[\"Test\"]",
+  "settings.dlc9": "1",
+  "Test": "{\n    \"session\": 180023,\n    \"1010240.fixedFactory\": 1010318,\n    \"1010257.fixedFactory\": 1010340,\n    \"120032.fixedFactory\": 101252,\n    \"1010216.fixedFactory\": 1010294,\n    \"1010214.fixedFactory\": 1010292,\n    \"1010206.fixedFactory\": 1010284,\n    \"tradingContracts\": \"[]\",\n    \"1010343.existingBuildings\": 50,\n    \"15000000.existingBuildings\": 50,\n    \"1010344.existingBuildings\": 50,\n    \"15000001.existingBuildings\": 50,\n    \"1010345.existingBuildings\": 80,\n    \"15000002.existingBuildings\": 80,\n    \"1010346.existingBuildings\": 60,\n    \"15000003.existingBuildings\": 60\n}",
+  "settings.dlc0": "1",
+  "session": "null",
+  "settings.dlc12": "1",
+  "tradeRoutes": "[]",
+  "serverAddress": "localhost",
+  "settings.dlc7": "1",
+  "npcTradeRoutes": "[]",
+  "settings.dlc10": "1",
+  "settings.dlc11": "1",
+  "contractUpgrades": "{}",
+  "settings.dlc6": "1",
+  "settings.missingBuildingsHighlight": "1",
+  "settings.dlc2": "1",
+  "settings.dlc5": "1",
+  "settings.dlc1": "1",
+  "settings.dlc4": "1"
+ }
+}
