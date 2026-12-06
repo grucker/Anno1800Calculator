@@ -299,10 +299,13 @@
             <!-- required factories by category -->
             <div data-bind="foreach: { data: $root.template.categories, as: 'category'}">
                 <collapsible params="id: 'category-' + guid, heading: name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
-                    <div data-bind="template: 'factory-picker'"></div>
-                    <div data-bind="foreach: $data.products">
-                        <div data-bind="foreach: $data.factories">
-                            <div data-bind="template: 'factory-tile'"></div>
+                    <!-- picker and entry tiles in one row with even gaps -->
+                    <div class="ui-fchain-section">
+                        <div class="ui-fchain-contents" data-bind="template: 'factory-picker'"></div>
+                        <div class="ui-fchain-contents" data-bind="foreach: $data.products">
+                            <div class="ui-fchain-contents" data-bind="foreach: $data.factories">
+                                <div class="ui-fchain-contents" data-bind="template: 'factory-tile'"></div>
+                            </div>
                         </div>
                     </div>
                 </collapsible>

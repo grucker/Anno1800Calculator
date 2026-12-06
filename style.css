@@ -1003,12 +1003,57 @@ right connector from last child*/
     opacity: 1;
 }
 
-.ui-fchain-picker {
+/* a building section: picker and entry tiles share one row, same height, even gaps */
+.ui-fchain-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.ui-fchain-contents {
+    display: contents;
+}
+
+.ui-fchain-section > .ui-fchain-contents .ui-fchain-item,
+.ui-fchain-section .ui-fchain-picker {
+    float: none;
+    margin: 0;
+    min-height: 13rem;
+    display: flex;
+    flex-direction: column;
+}
+
+/* inputs at the top, output pinned to the bottom of every tile */
+.ui-fchain-instance .ui-fchain-item-attribute-group {
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 12rem;
+    height: auto;
+    margin: 0;
+}
+
+.ui-fchain-instance .ui-fchain-item-amount {
+    margin-bottom: 0;
+}
+
+.ui-fchain-instance .ui-fchain-item-module {
+    margin: 0.25rem 0;
+}
+
+.ui-fchain-picker {
+    justify-content: space-between;
     border-style: dashed;
+}
+
+.ui-fchain-picker .form-group {
+    margin-bottom: 0.5rem;
+}
+
+.ui-fchain-picker select {
+    width: 100%;
 }
 
 .ui-fchain-picker .ui-fchain-item-icon {
