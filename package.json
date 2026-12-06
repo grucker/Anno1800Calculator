@@ -5,6 +5,7 @@
   "description": "A calculator to compute the consumption of goods in the computer game Anno 1800.",
   "scripts": {
     "test": "node tests/compare.js && node tests/scenarios.js",
+    "test:setup": "npx playwright install chromium",
     "fixtures": "node tests/make-fixtures.js",
     "build": "webpack"
   },

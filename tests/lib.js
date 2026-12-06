@@ -18,12 +18,17 @@ const LOCAL_LIBS = [
     [/font-awesome\.min\.css$/, 'node_modules/font-awesome/css/font-awesome.min.css', 'text/css'],
 ];
 
+// Uses Playwright's own Chromium (install once with: npm run test:setup).
+// Set CHROMIUM_PATH to use another Chromium binary instead.
 async function launch() {
     const { chromium } = require('playwright');
+    if (process.env.CHROMIUM_PATH)
+        return await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
     try {
         return await chromium.launch();
     } catch (e) {
-        return await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+        console.error('Could not start Chromium. Install it once with: npm run test:setup\n');
+        throw e;
     }
 }
 

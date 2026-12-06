@@ -35,9 +35,12 @@ The page loads the committed bundle `dist/calculator.bundle.js`, so any change i
 
 ```
 npm install
+npm run test:setup # once: downloads the Chromium build the tests use
 npm run build      # rebuilds dist/calculator.bundle.js from js/ and templates/
 npm test           # compares this calculator against the frozen baseline copy
 ```
+
+This works the same on Windows, macOS and Linux. To use a Chromium you already have, set `CHROMIUM_PATH` to its executable instead of running `test:setup`.
 
 The rebuilt bundle is not byte-identical to the one NiHoel committed (newer webpack), but it computes the same numbers: `npm test` passes on it with no differences.
 
