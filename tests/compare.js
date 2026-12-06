@@ -48,10 +48,12 @@ async function run(browser, fixtureName) {
     return { fixture, ...result };
 }
 
-function findExpected(fixtureName, metric, key) {
+function findExpected(fixtureName, metric, key, current) {
     for (const e of (expectedDifferences[fixtureName] || []))
         if (e.metric === metric && (e.keys === '*' || e.keys.map(String).includes(String(key))))
-            return e;
+            // with currentEquals, the difference is only expected if the current value is the stated one
+            if (e.currentEquals == null || Math.abs(current - e.currentEquals) <= TOLERANCE)
+                return e;
     return null;
 }
 
@@ -82,7 +84,7 @@ function findExpected(fixtureName, metric, key) {
                 if (Math.abs(a - b) <= TOLERANCE)
                     continue;
                 const row = { metric, key, name: names[key] || key, baseline: a, current: b };
-                const e = findExpected(name, metric, key);
+                const e = findExpected(name, metric, key, b);
                 if (e) {
                     usedExpectations.add(e);
                     expected.push(Object.assign(row, { reason: e.reason }));

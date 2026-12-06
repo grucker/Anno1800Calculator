@@ -225,8 +225,10 @@ class Island {
                     let existing = parseInt(localStorage.getItem(`${f.guid}.existingBuildings`)) || 0;
                     let boost = localStorage.getItem(`${f.guid}.percentBoost`);
                     boost = boost != null ? parseInt(boost) : 100;
-                    if (existing > 0 || boost !== 100)
-                        f.loadInstances([{ existingBuildings: existing, percentBoost: boost }]);
+                    let workforce = localStorage.getItem(`${f.guid}.workforce.percentBoost`);
+                    workforce = workforce != null ? parseInt(workforce) : 100;
+                    if (existing > 0 || boost !== 100 || workforce !== 100)
+                        f.loadInstances([{ existingBuildings: existing, percentBoost: boost, workforcePercentBoost: workforce }]);
                     else
                         f.loadInstances([]);
                 }
@@ -521,12 +523,13 @@ class Island {
             if (!(f instanceof Factory))
                 persistInt(f, "existingBuildings"); // factories save their instances instead
             persistString(f, "notes");
-            if (f.workforceDemand)
+            if (f.workforceDemand && !(f instanceof Factory)) // factories save workforce % per instance
                 persistInt(f.workforceDemand, "percentBoost", `${f.guid}.workforce.percentBoost`);
         }
 
 
-        this.workforce = this.workforce.filter(w => w.demands().length);
+        // factories create their workforce demand per built instance, so keep every workforce a factory can use
+        this.workforce = this.workforce.filter(w => w.demands().length || this.factories.some(f => f.workforceMaintenance && f.workforceMaintenance.workforce === w));
 
         this.assetsMap = assetsMap;
         this.products = products;

@@ -22,6 +22,49 @@ export class Product extends NamedElement {
             //this.lockDLCIfSet(this.amount); // if routes sum up to exactly zero, usage might still end up at 0.
         }
 
+        // demand of all consumers, trade routes and contracts, t/min
+        this.demand = ko.pureComputed(() => {
+            var sum = 0;
+            for (var f of this.factories)
+                sum += f.totalDemands();
+            return sum;
+        });
+
+        // extra goods are registered with every producer of the good, so count them once
+        this.extraGoodsSupply = ko.pureComputed(() => {
+            var max = 0;
+            for (var f of this.factories)
+                max = Math.max(max, f.extraGoodProductionAmount());
+            return max;
+        });
+
+        // imports by trade routes and contracts, plus extra goods
+        this.externalSupply = ko.pureComputed(() => {
+            var sum = this.extraGoodsSupply();
+            for (var f of this.factories) {
+                sum += f.tradeList.outputAmount();
+                if (f.contractList)
+                    sum += f.contractList.outputAmount();
+            }
+            return sum;
+        });
+
+        // output of every built instance of every producer
+        this.builtSupply = ko.pureComputed(() => {
+            var sum = 0;
+            for (var f of this.factories)
+                sum += f.builtOutputAmount();
+            return sum;
+        });
+
+        this.supply = ko.pureComputed(() => this.builtSupply() + this.externalSupply());
+
+        // positive: required resource, negative: overproduction
+        this.shortfall = ko.pureComputed(() => {
+            var gap = this.demand() - this.supply();
+            return Math.abs(gap) < EPSILON ? 0 : gap;
+        });
+
         this.visible = ko.pureComputed(() => this.available());
     }
 }
@@ -250,7 +293,7 @@ class ExtraGoodProduction {
         this.additionalOutputCycle = config.AdditionalOutputCycle;
         this.Amount = config.Amount;
 
-        this.amount = ko.computed(() => !!this.item.checked() * config.Amount * (this.factory.clipped && this.factory.clipped() ? 2 : 1) * this.factory.inputAmount() / this.additionalOutputCycle);
+        this.amount = ko.computed(() => !!this.item.checked() * config.Amount * (this.factory.clipped && this.factory.clipped() ? 2 : 1) * this.factory.builtInputAmount() / this.additionalOutputCycle);
 
         for (var f of this.product.factories) {
             f.extraGoodProductionList.entries.push(this);

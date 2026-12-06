@@ -25,24 +25,22 @@ export class Consumer extends NamedElement {
         this.initExistingBuildings();
         this.lockDLCIfSet(this.existingBuildings);
 
-        this.useinputAmountByExistingBuildings = ko.observable(true);
-        this.inputAmountByOutput = ko.observable(0);
+        this.initAmounts();
 
+        this.notes = ko.observable("");
+    }
+
+    // public buildings and power plants: amounts follow the built count
+    // factories override this (see Factory.initFactoryAmounts)
+    initAmounts() {
         this.inputAmountByExistingBuildings = ko.computed(() => {
             return this.existingBuildings() * this.boost() * this.tpmin;
         });
 
-        this.inputAmount = ko.pureComputed(() => {
-            var amount = this.inputAmountByOutput();
-            if (this.useinputAmountByExistingBuildings())
-                amount = Math.max(amount, this.inputAmountByExistingBuildings());
-            return amount;
-        });
+        this.inputAmount = ko.pureComputed(() => this.inputAmountByExistingBuildings());
 
         this.buildings = ko.computed(() => this.inputAmount() / this.tpmin / this.boost()).extend({ deferred: true });
         this.lockDLCIfSet(this.buildings);
-        
-        this.notes = ko.observable("");
     }
 
     initExistingBuildings() {
@@ -244,18 +242,49 @@ export class FactoryInstance {
         this.existingBuildings = createIntInput(parseInt(config.existingBuildings) || 0, 0);
         this.percentBoost = createIntInput(config.percentBoost != null ? parseInt(config.percentBoost) : 100, 1);
         this.boost = ko.pureComputed(() => parseInt(this.percentBoost()) / 100);
+        this.workforcePercentBoost = createIntInput(config.workforcePercentBoost != null ? parseInt(config.workforcePercentBoost) : 100, 0);
+
+        // t/min of the main product without extra goods, from built buildings only
+        this.inputAmount = ko.pureComputed(() => (parseInt(this.existingBuildings()) || 0) * this.boost() * factory.tpmin);
+        this.outputAmount = ko.pureComputed(() => this.inputAmount() * factory.extraGoodFactor());
+
+        /** @type {WorkforceDemand|null} */
+        this.workforceDemand = null;
+        if (factory.workforceMaintenance)
+            this.attachWorkforce(factory.workforceMaintenance);
+    }
+
+    /**
+     * Workforce of this instance = built x workforce per building x workforce %
+     */
+    attachWorkforce(maintenance) {
+        if (this.workforceDemand)
+            return;
+
+        this.workforceDemand = new WorkforceDemand($.extend({ factory: this.factory, instance: this, workforce: maintenance.workforce }, maintenance.config));
+        this.workforceSubscription = ko.computed(() => {
+            this.workforceDemand.percentBoost(this.workforcePercentBoost());
+            this.workforceDemand.updateAmount(parseInt(this.existingBuildings()) || 0);
+            this.workforceDemand.updateWorkforce(this.factory.replacingWorkforce());
+        });
+    }
+
+    dispose() {
+        if (this.workforceSubscription)
+            this.workforceSubscription.dispose();
+        if (this.workforceDemand) {
+            this.workforceDemand.amount(0);
+            this.workforceDemand.workforce().remove(this.workforceDemand);
+        }
     }
 
     serialize() {
         return {
             id: this.id,
             existingBuildings: parseInt(this.existingBuildings()),
-            percentBoost: parseInt(this.percentBoost())
+            percentBoost: parseInt(this.percentBoost()),
+            workforcePercentBoost: parseInt(this.workforcePercentBoost())
         };
-    }
-
-    isDefault() {
-        return parseInt(this.existingBuildings()) === 0 && parseInt(this.percentBoost()) === 100;
     }
 }
 
@@ -367,7 +396,7 @@ export class Factory extends Consumer {
                         this.workforceDemand.percentBoost(Math.max(0, this.workforceDemand.percentBoost() - workforceUpgrade));
                 }
             });
-            this.moduleExtraGoods = ko.pureComputed(() => this.moduleChecked() ? this.inputAmount() / this.module.additionalOutputCycle : 0);
+            this.moduleExtraGoods = ko.pureComputed(() => this.moduleChecked() ? this.builtInputAmount() / this.module.additionalOutputCycle : 0);
             //moduleDemand created in this.referenceProducts
         }
 
@@ -383,7 +412,7 @@ export class Factory extends Consumer {
                     this.percentBoost(val);
                 }
             });
-            this.fertilizerModuleExtraGoods = ko.pureComputed(() => this.fertilizerModuleChecked() ? this.inputAmount() / this.fertilizerModule.additionalOutputCycle : 0);
+            this.fertilizerModuleExtraGoods = ko.pureComputed(() => this.fertilizerModuleChecked() ? this.builtInputAmount() / this.fertilizerModule.additionalOutputCycle : 0);
             //fertilizerModuleDemand created in this.referenceProducts
         }
 
@@ -396,7 +425,7 @@ export class Factory extends Consumer {
                 if (!this.palaceBuffChecked())
                     return 0;
                 var f = this.clipped && this.clipped() ? 2 : 1;
-                return f * this.inputAmount() / this.palaceBuff.additionalOutputCycle;
+                return f * this.builtInputAmount() / this.palaceBuff.additionalOutputCycle;
             });
         }
 
@@ -408,7 +437,7 @@ export class Factory extends Consumer {
             this.setBuffExtraGoods = ko.pureComputed(() => {
                 if (!this.setBuffChecked())
                     return 0;
-                return this.inputAmount() / this.setBuff.additionalOutputCycle;
+                return this.builtInputAmount() / this.setBuff.additionalOutputCycle;
             });
         }
 
@@ -437,35 +466,14 @@ export class Factory extends Consumer {
             return factor;
         });
 
-        this.outputAmount = ko.pureComputed(() => {
-            var diff = Math.max(this.inputAmountByExtraGoods() * this.extraGoodFactor(), 
-                this.totalDemands() - this.externalProduction(),
-                this.useinputAmountByExistingBuildings() ? this.inputAmountByExistingBuildings() * this.extraGoodFactor() : 0);
-            return diff > EPSILON ? diff : 0;
-        });
+        this.initFactoryAmounts();
 
-        this.substitutableOutputAmount = ko.pureComputed(() => Math.max(0, this.totalDemands() - this.externalProduction() - Math.max(this.inputAmountByExtraGoods(), this.inputAmountByExistingBuildings()) * this.extraGoodFactor()));
         this.isHighlightedAsMissing = ko.pureComputed(() => {
             if (!view.settings.missingBuildingsHighlight.checked())
                 return false;
 
             return this.buildings() > this.existingBuildings() + ACCURACY;
         });
-
-        this.requiredInputAmountSubscription = ko.computed(() => {
-            this.inputAmountByOutput(this.outputAmount() / this.extraGoodFactor());
-        });
-
-        this.useInputAmountByExistingBuildingsSubscription = ko.computed(() => {
-            this.useinputAmountByExistingBuildings(this.editable() || view.settings.utilizeExistingFactories.checked());
-        });
-        
-
-        if (this.workforceDemand)
-            this.buildings.subscribe(val => this.workforceDemand.updateAmount(Math.max(val, this.buildings())));
-
-
-        this.overProduction = ko.pureComputed(() => Math.max(0, this.inputAmount() * this.extraGoodFactor() + this.externalProduction() - this.totalDemands()));
         if(this.extraGoodProductionList)
             this.extraGoodsDisplayAmount = ko.pureComputed(() => this.extraGoodProductionList.checked() ? this.extraGoodProductionList.nonZero().reduce((a, b) => a + b.amount(), 0) : 0)
 
@@ -500,6 +508,109 @@ export class Factory extends Consumer {
         });
     }
 
+
+    initAmounts() {
+        // defined in initFactoryAmounts, after the extra good factor and demands exist
+    }
+
+    /**
+     * Built buildings drive production. Each good's shortfall (demand - supply, see Product)
+     * is split among its producers by the demand routed to them, and only a producer that can
+     * be built on this island turns its share into demand for its inputs.
+     */
+    initFactoryAmounts() {
+        // output of built instances, t/min
+        this.builtInputAmount = ko.pureComputed(() => {
+            var sum = 0;
+            for (var inst of this.instances())
+                sum += inst.inputAmount();
+            return sum;
+        });
+        this.builtOutputAmount = ko.pureComputed(() => this.builtInputAmount() * this.extraGoodFactor());
+
+        this.canBeBuiltOnIsland = !(this.region && this.island.region && this.region !== this.island.region);
+
+        // set in referenceProducts; computeds evaluated before that must still notice when the product is known
+        this.productReferenced = ko.observable(false);
+
+        // this producer's share of the good's shortfall, t/min
+        this.shortfallOutputAmount = ko.pureComputed(() => {
+            if (!this.productReferenced())
+                return 0;
+            var product = this.product;
+            if (!product || !product.shortfall)
+                return 0;
+
+            var gap = product.shortfall();
+            var demand = product.demand();
+            if (gap <= EPSILON || demand <= EPSILON)
+                return 0;
+
+            return gap * this.totalDemands() / demand;
+        });
+
+        // the shortfall is chained to the inputs through the default producer
+        // goods from another region are imported and not chained
+        this.shortfallInputAmount = ko.pureComputed(() => this.canBeBuiltOnIsland ? this.shortfallOutputAmount() / this.extraGoodFactor() : 0);
+
+        this.inputAmount = ko.pureComputed(() => this.builtInputAmount() + this.shortfallInputAmount());
+        this.outputAmount = ko.pureComputed(() => this.builtOutputAmount() + this.shortfallOutputAmount());
+
+        // built buildings plus the buildings at the first instance's productivity it would take to close the shortfall
+        this.buildings = ko.computed(() => this.existingBuildings() + this.shortfallInputAmount() / this.tpmin / this.boost()).extend({ deferred: true });
+        this.lockDLCIfSet(this.buildings);
+
+        this.overProduction = ko.pureComputed(() => this.productReferenced() && this.product.shortfall ? Math.max(0, -this.product.shortfall()) : 0);
+        this.substitutableOutputAmount = ko.pureComputed(() => this.productReferenced() && this.product.shortfall ? Math.max(0, this.product.shortfall()) : 0);
+    }
+
+    createWorkforceDemand(assetsMap) {
+        for (let m of this.maintenances || []) {
+            let a = assetsMap.get(m.Product);
+            if (a instanceof Workforce) {
+                this.workforceMaintenance = { workforce: a, config: m };
+
+                // for workforce replacement, the last applied item matters
+                this.replacingWorkforce = ko.pureComputed(() => {
+                    let items = this.items.filter(item => item.replacingWorkforce && item.replacingWorkforce != a && item.checked()).sort((a, b) => b.item.guid - a.item.guid);
+                    return items.length ? items[0].replacingWorkforce : null;
+                });
+
+                // settings shown in the dialog act on the first instance
+                var factory = this;
+                this.workforceDemand = {
+                    factory: this,
+                    defaultWorkforce: a,
+                    Amount: m.Amount,
+                    percentBoost: ko.pureComputed({
+                        read: () => {
+                            var inst = factory.instances()[0];
+                            return inst ? inst.workforcePercentBoost() : 100;
+                        },
+                        write: val => {
+                            var inst = factory.instances()[0];
+                            if (inst)
+                                inst.workforcePercentBoost(val);
+                            else if (isFinite(parseInt(val)) && parseInt(val) !== 100)
+                                factory.addInstance({ workforcePercentBoost: val });
+                        }
+                    }),
+                    amount: ko.pureComputed(() => {
+                        var sum = 0;
+                        for (var inst of factory.instances())
+                            if (inst.workforceDemand)
+                                sum += inst.workforceDemand.amount();
+                        return sum;
+                    }),
+                    workforce: ko.pureComputed(() => factory.replacingWorkforce() || a)
+                };
+
+                for (var inst of this.instances())
+                    inst.attachWorkforce(this.workforceMaintenance);
+            }
+        }
+        return null;
+    }
 
     initExistingBuildings() {
         /** @type {KnockoutObservableArray<FactoryInstance>} */
@@ -552,6 +663,7 @@ export class Factory extends Consumer {
 
     removeInstance(inst) {
         this.instances.remove(inst);
+        inst.dispose();
     }
 
     /**
@@ -559,6 +671,8 @@ export class Factory extends Consumer {
      * @param {Array<{id?: number, existingBuildings?: number, percentBoost?: number}>} configs
      */
     loadInstances(configs) {
+        for (var old of this.instances())
+            old.dispose();
         var insts = [];
         for (var c of (configs || [])) {
             var inst = new FactoryInstance(this, c);
@@ -577,10 +691,11 @@ export class Factory extends Consumer {
     }
 
     referenceProducts(assetsMap) {
-        super.referenceProducts(assetsMap);
+        // product first: the input demands created in super.referenceProducts depend on its shortfall
         this.getOutputs().forEach(i => i.product = assetsMap.get(i.Product));
-
         this.product = this.getProduct();
+        this.productReferenced(!!this.product);
+        super.referenceProducts(assetsMap);
         if (!this.icon)
             this.icon = this.product.icon;
 
@@ -592,14 +707,9 @@ export class Factory extends Consumer {
             }
         }
 
+        // module inputs (e.g. fertilizer) come from built buildings only
         this.buildingSubscription = ko.computed(() => {
-            var b = Math.ceil(this.buildings() - ACCURACY);
-
-            if (view.settings.utilizeExistingFactories.checked())
-                b = Math.max(b, this.existingBuildings());
-
-            if (this.workforceDemand)
-                this.workforceDemand.updateAmount(b);
+            var b = this.existingBuildings();
 
             for (var m of ["module", "fertilizerModule"]) {
                 var module = this[m];
