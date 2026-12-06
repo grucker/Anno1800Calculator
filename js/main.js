@@ -522,6 +522,17 @@ function init(isFirstRun, configVersion) {
     // set up modal dialogs
     view.collapsibleStates = new CollapsibleStates();
     view.selectedFactory = ko.observable(view.island().factories[0]);
+    // instance whose tile opened the settings dialog; null means the whole building type
+    view.selectedInstance = ko.observable(null);
+    view.selectedFactory.subscribe(f => {
+        if (view.selectedInstance() && view.selectedInstance().factory !== f)
+            view.selectedInstance(null);
+    });
+    view.settingsTarget = ko.pureComputed(() => {
+        var f = view.selectedFactory();
+        var inst = view.selectedInstance();
+        return inst && inst.factory === f ? inst : f;
+    });
     view.selectedPopulationLevel = ko.observable(view.island().populationLevels[0]);
     view.productionChain = new ProductionChainView(view.selectedFactory);
     view.selectedMultiFactoryProducts = ko.observable(view.island().multiFactoryProducts);

@@ -60,21 +60,7 @@ export class Consumer extends NamedElement {
             if (!this.inputs)
                 return;
 
-            var amount = this.inputAmount();
-
-            var inputs = new Map();
-            this.inputs.forEach(i => { inputs.set(i.Product, i.Amount) });
-            var items = this.items.filter(item => item.replacements && item.checked()).sort((a, b) => a.item.guid - b.item.guid);
-            for (var item of items) {
-                for (var replacement of item.replacements) {
-                    if (inputs.has(replacement[0])) {
-                        var factor = inputs.get(replacement[0]);
-                        inputs.delete(replacement[0]);
-                        if (replacement[1])
-                            inputs.set(replacement[1], factor);
-                    }
-                }
-            }
+            var inputs = this.getInputAmounts(); // guid -> t/min
 
             var map = new Map();
             var demands = [];
@@ -89,14 +75,14 @@ export class Consumer extends NamedElement {
                     map.set(guid, d);
                     demands.push(d)
                     this.inputDemandsMap.delete(guid);
-                    d.updateAmount(amount);
+                    d.updateAmount(inputs.get(guid));
                 } else {
                     d = new Demand({
                         guid: guid,
                         consumer: this,
-                        factor: inputs.get(guid),
+                        factor: 1,
                     }, assetsMap);
-                    d.updateAmount(amount);
+                    d.updateAmount(inputs.get(guid));
                     demands.push(d);
                     map.set(guid, d);
                 }
@@ -110,6 +96,37 @@ export class Consumer extends NamedElement {
         });
     }
 
+
+    /**
+     * Input goods after replacements by equipped items: Map guid -> amount per cycle
+     */
+    getInputFactors(items) {
+        var inputs = new Map();
+        (this.inputs || []).forEach(i => { inputs.set(i.Product, i.Amount) });
+        items = items.filter(item => item.replacements).sort((a, b) => a.item.guid - b.item.guid);
+        for (var item of items) {
+            for (var replacement of item.replacements) {
+                if (inputs.has(replacement[0])) {
+                    var factor = inputs.get(replacement[0]);
+                    inputs.delete(replacement[0]);
+                    if (replacement[1])
+                        inputs.set(replacement[1], factor);
+                }
+            }
+        }
+        return inputs;
+    }
+
+    /**
+     * Demand for each input good: Map guid -> t/min
+     */
+    getInputAmounts() {
+        var amount = this.inputAmount();
+        var inputs = this.getInputFactors(this.items.filter(item => item.checked()));
+        for (var [guid, factor] of inputs)
+            inputs.set(guid, amount * factor);
+        return inputs;
+    }
 
     createWorkforceDemand(assetsMap) {
         for (let m of this.maintenances || []) {
@@ -227,64 +244,243 @@ export class Buff extends NamedElement {
     }
 }
 
+const MODULES = ["module", "fertilizerModule"];
+const BUFFS = ["palaceBuff", "setBuff"];
+
+/**
+ * Extra good factor of a building: 1 + extra goods from modules, buffs and items that add the building's own product.
+ * @param {Factory} factory
+ * @param {function(string): boolean} flag - is module/buff checked, e.g. flag("moduleChecked")
+ * @param {function(Object): boolean} itemChecked - is the equipped item checked
+ */
+function extraGoodFactorOf(factory, flag, itemChecked) {
+    var factor = 1;
+    var clip = factory.clipped && factory.clipped() ? 2 : 1;
+
+    for (var m of MODULES) {
+        var module = factory[m];
+        if (module && flag(m + "Checked") && module.additionalOutputCycle)
+            factor += 1 / module.additionalOutputCycle;
+    }
+
+    if (factory.palaceBuff && flag("palaceBuffChecked"))
+        factor += clip / factory.palaceBuff.additionalOutputCycle;
+
+    if (factory.setBuff && flag("setBuffChecked"))
+        factor += 1 / factory.setBuff.additionalOutputCycle;
+
+    if (factory.extraGoodProductionList && factory.extraGoodProductionList.selfEffecting && factory.extraGoodProductionList.checked())
+        for (var e of factory.extraGoodProductionList.selfEffecting())
+            if (itemChecked(e.item))
+                factor += clip * (e.Amount || 1) / e.additionalOutputCycle;
+
+    return factor;
+}
+
 /**
  * One entry in a building section, e.g. "Charcoal Kiln, 4 built, 150%".
- * A building type (Factory) can have several instances.
+ * A building type (Factory) can have several instances. Each has its own built count,
+ * productivity, workforce %, modules, buffs and equipped items.
+ * It exposes the same property names as Factory, so the settings dialog works on either.
  */
 export class FactoryInstance {
     /**
      * @param {Factory} factory
-     * @param {{id?: number, existingBuildings?: number, percentBoost?: number}} config
+     * @param {Object} config - as returned by serialize()
      */
     constructor(factory, config = {}) {
         this.factory = factory;
+        this.guid = factory.guid;
+        this.name = factory.name;
+        this.region = factory.region;
+        this.clipped = factory.clipped;
+        this.tpmin = factory.tpmin;
+
         this.id = config.id != null ? config.id : factory.nextInstanceId();
         this.existingBuildings = createIntInput(parseInt(config.existingBuildings) || 0, 0);
         this.percentBoost = createIntInput(config.percentBoost != null ? parseInt(config.percentBoost) : 100, 1);
         this.boost = ko.pureComputed(() => parseInt(this.percentBoost()) / 100);
         this.workforcePercentBoost = createIntInput(config.workforcePercentBoost != null ? parseInt(config.workforcePercentBoost) : 100, 0);
 
+        // modules and buffs: saved value, else the type's default for new instances
+        var initial = key => config[key] != null ? !!config[key] : (factory[key + "Default"] ? !!factory[key + "Default"]() : false);
+        for (let m of MODULES) {
+            if (!factory[m])
+                continue;
+            let module = factory[m];
+            this[m] = module;
+            this[m + "Checked"] = ko.observable(initial(m + "Checked"));
+            let workforceUpgrade = m === "module" && module.workforceAmountUpgrade ? module.workforceAmountUpgrade.Value : 0;
+            // the saved productivity already contains the upgrade, so only react to changes
+            this[m + "Checked"].subscribe(checked => {
+                if (checked) {
+                    this.percentBoost(parseInt(this.percentBoost()) + (module.productivityUpgrade || 0));
+                    if (workforceUpgrade)
+                        this.workforcePercentBoost(parseInt(this.workforcePercentBoost()) + workforceUpgrade);
+                } else {
+                    this.percentBoost(Math.max(1, parseInt(this.percentBoost()) - (module.productivityUpgrade || 0)));
+                    if (workforceUpgrade)
+                        this.workforcePercentBoost(Math.max(0, parseInt(this.workforcePercentBoost()) - workforceUpgrade));
+                }
+            });
+        }
+        for (let b of BUFFS) {
+            if (!factory[b])
+                continue;
+            this[b] = factory[b];
+            this[b + "Checked"] = ko.observable(initial(b + "Checked"));
+        }
+
+        // a new instance that starts with modules gets their upgrades (saved values already contain them)
+        for (let m of MODULES) {
+            if (!this[m] || !this[m + "Checked"]())
+                continue;
+            if (config.percentBoost == null)
+                this.percentBoost(parseInt(this.percentBoost()) + (this[m].productivityUpgrade || 0));
+            if (config.workforcePercentBoost == null && m === "module" && this[m].workforceAmountUpgrade)
+                this.workforcePercentBoost(parseInt(this.workforcePercentBoost()) + this[m].workforceAmountUpgrade.Value);
+        }
+
+        // equipped items, created on first use because items are set up after factories
+        this.savedItems = config.items ? new Set(config.items.map(g => parseInt(g))) : null;
+        this.itemStates = new Map();
+        this.itemViews = new Map();
+
         // t/min of the main product without extra goods, from built buildings only
         this.inputAmount = ko.pureComputed(() => (parseInt(this.existingBuildings()) || 0) * this.boost() * factory.tpmin);
-        this.outputAmount = ko.pureComputed(() => this.inputAmount() * factory.extraGoodFactor());
+        this.extraGoodFactor = ko.pureComputed(() => extraGoodFactorOf(factory, key => this[key](), equipment => this.itemChecked(equipment)()));
+        this.outputAmount = ko.pureComputed(() => this.inputAmount() * this.extraGoodFactor());
+
+        for (let m of MODULES)
+            if (this[m])
+                this[m + "ExtraGoods"] = ko.pureComputed(() => this[m + "Checked"]() && this[m].additionalOutputCycle ? this.inputAmount() / this[m].additionalOutputCycle : 0);
+        if (this.palaceBuff)
+            this.palaceBuffExtraGoods = ko.pureComputed(() => this.palaceBuffChecked() ? (this.clipped && this.clipped() ? 2 : 1) * this.inputAmount() / this.palaceBuff.additionalOutputCycle : 0);
+        if (this.setBuff)
+            this.setBuffExtraGoods = ko.pureComputed(() => this.setBuffChecked() ? this.inputAmount() / this.setBuff.additionalOutputCycle : 0);
+
+        // for workforce replacement, the last applied item matters
+        this.replacingWorkforce = ko.pureComputed(() => {
+            var items = this.checkedEquipments().filter(e => e.replacingWorkforce).sort((a, b) => b.item.guid - a.item.guid);
+            return items.length ? items[0].replacingWorkforce : null;
+        });
+
+        this.availableItems = ko.pureComputed(() => factory.availableItems().map(e => this.itemView(e)));
 
         /** @type {WorkforceDemand|null} */
+        this.workforceDemandObj = null;
         this.workforceDemand = null;
         if (factory.workforceMaintenance)
             this.attachWorkforce(factory.workforceMaintenance);
+    }
+
+    get icon() {
+        return this.factory.icon;
+    }
+
+    // module input of this instance, as the settings dialog shows it
+    get moduleDemand() {
+        return this.moduleDemandView("module");
+    }
+
+    get fertilizerModuleDemand() {
+        return this.moduleDemandView("fertilizerModule");
+    }
+
+    moduleDemandView(m) {
+        var key = "_" + m + "DemandView";
+        if (!this[key] && this.factory[m + "Demand"]) {
+            this[key] = {
+                product: this.factory[m + "Demand"].product,
+                amount: ko.pureComputed(() => this[m + "Checked"]() ? (parseInt(this.existingBuildings()) || 0) * this.factory[m].tpmin : 0)
+            };
+        }
+        return this[key];
+    }
+
+    /**
+     * @param {Object} equipment - EquippedItem of this factory type
+     * @returns {KnockoutObservable<boolean>}
+     */
+    itemChecked(equipment) {
+        var obs = this.itemStates.get(equipment);
+        if (!obs) {
+            var init = this.savedItems ? this.savedItems.has(equipment.item.guid) : equipment.defaultChecked();
+            obs = ko.observable(!!init);
+            this.itemStates.set(equipment, obs);
+        }
+        return obs;
+    }
+
+    // equipped item as the settings dialog shows it
+    itemView(equipment) {
+        var v = this.itemViews.get(equipment);
+        if (!v) {
+            v = Object.create(equipment);
+            v.checked = this.itemChecked(equipment);
+            this.itemViews.set(equipment, v);
+        }
+        return v;
+    }
+
+    checkedEquipments() {
+        return this.factory.items.filter(e => this.itemChecked(e)());
+    }
+
+    /**
+     * Input goods of this instance after input replacements by its items: Map guid -> amount per cycle
+     */
+    getInputFactors() {
+        return this.factory.getInputFactors(this.checkedEquipments());
     }
 
     /**
      * Workforce of this instance = built x workforce per building x workforce %
      */
     attachWorkforce(maintenance) {
-        if (this.workforceDemand)
+        if (this.workforceDemandObj)
             return;
 
-        this.workforceDemand = new WorkforceDemand($.extend({ factory: this.factory, instance: this, workforce: maintenance.workforce }, maintenance.config));
+        var demand = new WorkforceDemand($.extend({ factory: this.factory, instance: this, workforce: maintenance.workforce }, maintenance.config));
+        this.workforceDemandObj = demand;
         this.workforceSubscription = ko.computed(() => {
-            this.workforceDemand.percentBoost(this.workforcePercentBoost());
-            this.workforceDemand.updateAmount(parseInt(this.existingBuildings()) || 0);
-            this.workforceDemand.updateWorkforce(this.factory.replacingWorkforce());
+            demand.percentBoost(this.workforcePercentBoost());
+            demand.updateAmount(parseInt(this.existingBuildings()) || 0);
+            demand.updateWorkforce(this.replacingWorkforce());
         });
+
+        // what the settings dialog binds to
+        this.workforceDemand = {
+            factory: this.factory,
+            defaultWorkforce: maintenance.workforce,
+            Amount: demand.Amount,
+            percentBoost: this.workforcePercentBoost,
+            amount: demand.amount,
+            workforce: demand.workforce
+        };
     }
 
     dispose() {
         if (this.workforceSubscription)
             this.workforceSubscription.dispose();
-        if (this.workforceDemand) {
-            this.workforceDemand.amount(0);
-            this.workforceDemand.workforce().remove(this.workforceDemand);
+        if (this.workforceDemandObj) {
+            this.workforceDemandObj.amount(0);
+            this.workforceDemandObj.workforce().remove(this.workforceDemandObj);
         }
     }
 
     serialize() {
-        return {
+        var result = {
             id: this.id,
             existingBuildings: parseInt(this.existingBuildings()),
             percentBoost: parseInt(this.percentBoost()),
             workforcePercentBoost: parseInt(this.workforcePercentBoost())
         };
+        for (var key of [...MODULES, ...BUFFS])
+            if (this[key])
+                result[key + "Checked"] = this[key + "Checked"]() ? 1 : 0;
+        result.items = this.checkedEquipments().map(e => e.item.guid);
+        return result;
     }
 }
 
@@ -378,93 +574,57 @@ export class Factory extends Consumer {
         if (config.canClip)
             this.clipped = ko.observable(false);
 
-        if (this.module) {
-            this.module = assetsMap.get(this.module);
-            this.moduleChecked = ko.observable(false);
-            this.module.lockDLCIfSet(this.moduleChecked);
-            var workforceUpgrade = this.module.workforceAmountUpgrade ? this.module.workforceAmountUpgrade.Value : 0;
-            this.moduleChecked.subscribe(checked => {
-                if (checked) {
-                    this.percentBoost(parseInt(this.percentBoost()) + this.module.productivityUpgrade);
-                    if (this.workforceDemand)
-                        this.workforceDemand.percentBoost(this.workforceDemand.percentBoost() + workforceUpgrade);
-                } else {
-                    var val = Math.max(1, parseInt(this.percentBoost()) - this.module.productivityUpgrade);
-                    this.percentBoost(val);
-
-                    if (this.workforceDemand)
-                        this.workforceDemand.percentBoost(Math.max(0, this.workforceDemand.percentBoost() - workforceUpgrade));
+        // modules and buffs are set per instance; the type-level value reads "all instances have it",
+        // writing applies to all instances and becomes the default for new ones
+        var typeFlag = (key) => {
+            var def = ko.observable(false);
+            this[key + "Default"] = def;
+            this[key] = ko.pureComputed({
+                read: () => {
+                    var insts = this.instances();
+                    return insts.length ? insts.every(i => i[key]()) : def();
+                },
+                write: val => {
+                    val = !!val;
+                    def(val);
+                    for (var i of this.instances())
+                        i[key](val);
                 }
             });
-            this.moduleExtraGoods = ko.pureComputed(() => this.moduleChecked() ? this.builtInputAmount() / this.module.additionalOutputCycle : 0);
+        };
+        var sumOverInstances = (key) => ko.pureComputed(() => {
+            var sum = 0;
+            for (var i of this.instances())
+                sum += i[key]();
+            return sum;
+        });
+
+        for (var m of MODULES) {
+            if (!this[m])
+                continue;
+            this[m] = assetsMap.get(this[m]);
+            typeFlag(m + "Checked");
+            this[m].lockDLCIfSet(this[m + "Checked"]);
+            this[m + "ExtraGoods"] = sumOverInstances(m + "ExtraGoods");
             //moduleDemand created in this.referenceProducts
-        }
-
-        if (this.fertilizerModule) {
-            this.fertilizerModule = assetsMap.get(this.fertilizerModule);
-            this.fertilizerModuleChecked = ko.observable(false);
-            this.fertilizerModule.lockDLCIfSet(this.fertilizerModuleChecked);
-            this.fertilizerModuleChecked.subscribe(checked => {
-                if (checked) {
-                    this.percentBoost(parseInt(this.percentBoost()) + this.fertilizerModule.productivityUpgrade);
-                } else {
-                    var val = Math.max(1, parseInt(this.percentBoost()) - this.fertilizerModule.productivityUpgrade);
-                    this.percentBoost(val);
-                }
-            });
-            this.fertilizerModuleExtraGoods = ko.pureComputed(() => this.fertilizerModuleChecked() ? this.builtInputAmount() / this.fertilizerModule.additionalOutputCycle : 0);
-            //fertilizerModuleDemand created in this.referenceProducts
         }
 
         if (config.palaceBuff) {
             this.palaceBuff = assetsMap.get(config.palaceBuff);
-            this.palaceBuffChecked = ko.observable(false);
+            typeFlag("palaceBuffChecked");
             this.palaceBuff.lockDLCIfSet(this.palaceBuffChecked);
-
-            this.palaceBuffExtraGoods = ko.pureComputed(() => {
-                if (!this.palaceBuffChecked())
-                    return 0;
-                var f = this.clipped && this.clipped() ? 2 : 1;
-                return f * this.builtInputAmount() / this.palaceBuff.additionalOutputCycle;
-            });
+            this.palaceBuffExtraGoods = sumOverInstances("palaceBuffExtraGoods");
         }
 
         if (config.setBuff) {
             this.setBuff = assetsMap.get(config.setBuff);
-            this.setBuffChecked = ko.observable(false);
+            typeFlag("setBuffChecked");
             this.setBuff.lockDLCIfSet(this.setBuffChecked);
-
-            this.setBuffExtraGoods = ko.pureComputed(() => {
-                if (!this.setBuffChecked())
-                    return 0;
-                return this.builtInputAmount() / this.setBuff.additionalOutputCycle;
-            });
+            this.setBuffExtraGoods = sumOverInstances("setBuffExtraGoods");
         }
 
-        this.extraGoodFactor = ko.computed(() => {
-            var factor = 1;
-
-            for (var m of ["module", "fertilizerModule"]) {
-                var module = this[m];
-                var checked = this[m + "Checked"];
-
-                if (module && checked() && module.additionalOutputCycle)
-                    factor += 1 / module.additionalOutputCycle;
-            }
-
-            if (this.palaceBuff && this.palaceBuffChecked())
-                factor += (this.clipped && this.clipped() ? 2 : 1) / this.palaceBuff.additionalOutputCycle;
-
-            if (this.setBuff && this.setBuffChecked())
-                factor += 1 / this.setBuff.additionalOutputCycle;
-
-            if (this.extraGoodProductionList && this.extraGoodProductionList.selfEffecting && this.extraGoodProductionList.checked())
-                for (var e of this.extraGoodProductionList.selfEffecting())
-                    if (e.item.checked())
-                        factor += (this.clipped && this.clipped() ? 2 : 1) * (e.Amount || 1) / e.additionalOutputCycle;
-
-            return factor;
-        });
+        // extra good factor a new instance would get, used to turn a shortfall into input demand
+        this.extraGoodFactor = ko.pureComputed(() => extraGoodFactorOf(this, key => this[key + "Default"](), equipment => equipment.defaultChecked()));
 
         this.initFactoryAmounts();
 
@@ -526,7 +686,12 @@ export class Factory extends Consumer {
                 sum += inst.inputAmount();
             return sum;
         });
-        this.builtOutputAmount = ko.pureComputed(() => this.builtInputAmount() * this.extraGoodFactor());
+        this.builtOutputAmount = ko.pureComputed(() => {
+            var sum = 0;
+            for (var inst of this.instances())
+                sum += inst.outputAmount();
+            return sum;
+        });
 
         this.canBeBuiltOnIsland = !(this.region && this.island.region && this.region !== this.island.region);
 
@@ -570,13 +735,7 @@ export class Factory extends Consumer {
             if (a instanceof Workforce) {
                 this.workforceMaintenance = { workforce: a, config: m };
 
-                // for workforce replacement, the last applied item matters
-                this.replacingWorkforce = ko.pureComputed(() => {
-                    let items = this.items.filter(item => item.replacingWorkforce && item.replacingWorkforce != a && item.checked()).sort((a, b) => b.item.guid - a.item.guid);
-                    return items.length ? items[0].replacingWorkforce : null;
-                });
-
-                // settings shown in the dialog act on the first instance
+                // settings shown in the dialog for the whole type act on the first instance
                 var factory = this;
                 this.workforceDemand = {
                     factory: this,
@@ -602,7 +761,10 @@ export class Factory extends Consumer {
                                 sum += inst.workforceDemand.amount();
                         return sum;
                     }),
-                    workforce: ko.pureComputed(() => factory.replacingWorkforce() || a)
+                    workforce: ko.pureComputed(() => {
+                        var inst = factory.instances()[0];
+                        return inst && inst.workforceDemandObj ? inst.workforceDemandObj.workforce() : a;
+                    })
                 };
 
                 for (var inst of this.instances())
@@ -644,6 +806,28 @@ export class Factory extends Consumer {
                 insts[0].existingBuildings(Math.max(0, val - others));
             }
         }).extend({ deferred: true });
+    }
+
+    /**
+     * Demand for each input good: built instances (with their own items) plus
+     * the shortfall share, which uses the inputs a new instance would get
+     * @returns {Map<number, number>} guid -> t/min
+     */
+    getInputAmounts() {
+        var result = new Map();
+        var add = (guid, amount) => result.set(guid, (result.get(guid) || 0) + amount);
+
+        for (var inst of this.instances()) {
+            var amount = inst.inputAmount();
+            for (var [guid, factor] of inst.getInputFactors())
+                add(guid, amount * factor);
+        }
+
+        var shortfall = this.shortfallInputAmount();
+        for (var [guid, factor] of this.getInputFactors(this.items.filter(e => e.defaultChecked())))
+            add(guid, shortfall * factor);
+
+        return result;
     }
 
     nextInstanceId() {
@@ -707,20 +891,18 @@ export class Factory extends Consumer {
             }
         }
 
-        // module inputs (e.g. fertilizer) come from built buildings only
+        // module inputs (e.g. fertilizer): built buildings of every instance with the module
         this.buildingSubscription = ko.computed(() => {
-            var b = this.existingBuildings();
-
-            for (var m of ["module", "fertilizerModule"]) {
+            for (var m of MODULES) {
                 var module = this[m];
-                var checked = this[m + "Checked"];
-                var demand = this[m + "Demand"];
+                if (!module)
+                    continue;
 
-                if (module)
-                    if (checked())
-                        demand.updateAmount(b * module.tpmin);
-                    else
-                        demand.updateAmount(0);
+                var b = 0;
+                for (var inst of this.instances())
+                    if (inst[m + "Checked"]())
+                        b += parseInt(inst.existingBuildings()) || 0;
+                this[m + "Demand"].updateAmount(b * module.tpmin);
             }
         });
 

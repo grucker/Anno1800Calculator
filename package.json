@@ -4,7 +4,7 @@
   "version": "v11.1",
   "description": "A calculator to compute the consumption of goods in the computer game Anno 1800.",
   "scripts": {
-    "test": "node tests/compare.js",
+    "test": "node tests/compare.js && node tests/scenarios.js",
     "fixtures": "node tests/make-fixtures.js",
     "build": "webpack"
   },

@@ -149,7 +149,7 @@ class Island {
         });
 
         // procedures to persist inputs
-        var persistBool, persistInt, persistFloat, persistString, persistInstances;
+        var persistBool, persistInt, persistFloat, persistString, persistInstances, watchInstances;
 
         if (localStorage) {
             persistBool = (obj, attributeName, storageName) => {
@@ -221,6 +221,7 @@ class Island {
                 let saved = localStorage.getItem(id);
                 if (saved != null) {
                     f.loadInstances(typeof saved === "string" ? JSON.parse(saved) : saved);
+                    f.instancesLoadedFromSave = true;
                 } else {
                     let existing = parseInt(localStorage.getItem(`${f.guid}.existingBuildings`)) || 0;
                     let boost = localStorage.getItem(`${f.guid}.percentBoost`);
@@ -232,13 +233,17 @@ class Island {
                     else
                         f.loadInstances([]);
                 }
+            }
 
+            // save on every change, set up after items exist because instances save their items
+            watchInstances = (f) => {
+                let id = `${f.guid}.instances`;
                 let serialized = ko.pureComputed(() => JSON.stringify(f.serializeInstances()));
                 serialized.subscribe(val => localStorage.setItem(id, val));
             }
 
         } else {
-            persistBool = persistFloat = persistInt = persistString = persistInstances = () => { };
+            persistBool = persistFloat = persistInt = persistString = persistInstances = watchInstances = () => { };
         }
 
         // objects
@@ -398,11 +403,14 @@ class Island {
                 for (var equip of i.equipments) {
                     let id = `${equip.factory.guid}[${i.guid}].checked`;
 
-                    if (oldChecked)
-                        equip.checked(true);
+                    // saves from v11.1: one setting per factory type; instances saved since then carry their own items
+                    if (!equip.factory.instancesLoadedFromSave) {
+                        if (oldChecked)
+                            equip.checked(true);
 
-                    if (localStorage.getItem(id) != null)
-                        equip.checked(parseInt(localStorage.getItem(id)));
+                        if (localStorage.getItem(id) != null)
+                            equip.checked(parseInt(localStorage.getItem(id)));
+                    }
 
                     equip.checked.subscribe(val => localStorage.setItem(id, val ? 1 : 0));
                 }
@@ -415,6 +423,9 @@ class Island {
         view.settings.language.subscribe(() => {
             this.extraGoodItems.sort((a, b) => a.name().localeCompare(b.name()));
         });
+
+        for (let f of this.factories)
+            watchInstances(f);
 
         // must be set after items so that extraDemand is correctly handled
         this.consumers.forEach(f => {
