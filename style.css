@@ -952,6 +952,7 @@ right connector from last child*/
 /* required resources row */
 .ui-required-resource {
     margin-bottom: 0.5rem;
+    cursor: pointer;
 }
 
 .ui-required-resource .ui-tier-unit-icon {
@@ -984,4 +985,32 @@ right connector from last child*/
     color: #28a745;
     font-size: 0.8rem;
     text-align: center;
+}
+
+/* building section: one tile per instance, picker first */
+.ui-fchain-item-tl-button div {
+    position: absolute;
+    margin-top: -10px;
+    margin-left: -10px;
+}
+
+.ui-fchain-item-tl-button .btn {
+    padding: 0 0.3rem;
+    opacity: 0.5;
+}
+
+.ui-fchain-item-tl-button .btn:hover {
+    opacity: 1;
+}
+
+.ui-fchain-picker {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 12rem;
+    border-style: dashed;
+}
+
+.ui-fchain-picker .ui-fchain-item-icon {
+    min-height: 50px;
 }

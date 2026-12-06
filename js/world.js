@@ -496,6 +496,22 @@ class Island {
             let c = new ProductCategory(category, assetsMap);
             assetsMap.set(c.guid, c);
             this.categories.push(c);
+
+            // picker at the start of each building section
+            let factories = [];
+            for (let p of c.products)
+                for (let f of p.factories)
+                    if (factories.indexOf(f) === -1 && f.canBeBuiltOnIsland)
+                        factories.push(f);
+            c.buildableFactories = ko.pureComputed(() => factories
+                .filter(f => f.available())
+                .sort((a, b) => a.name().localeCompare(b.name())));
+            c.selectedFactory = ko.observable(null);
+            c.addSelectedFactory = () => {
+                let f = c.selectedFactory();
+                if (f)
+                    f.addInstance({});
+            };
         }
 
 
@@ -586,11 +602,15 @@ class Island {
                     continue;
 
                 var importAmount = 0;
-                for (var f of p.factories)
+                var factory = null; // producer that takes the largest share of the shortfall
+                for (var f of p.factories) {
                     if (!f.canBeBuiltOnIsland)
                         importAmount += f.shortfallOutputAmount();
+                    if (!factory || f.shortfallOutputAmount() > factory.shortfallOutputAmount())
+                        factory = f;
+                }
 
-                result.push({ product: p, amount: amount, isImport: importAmount > amount / 2 });
+                result.push({ product: p, factory: factory, amount: amount, isImport: importAmount > amount / 2 });
             }
             return result;
         });

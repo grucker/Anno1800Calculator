@@ -299,6 +299,7 @@
             <!-- required factories by category -->
             <div data-bind="foreach: { data: $root.template.categories, as: 'category'}">
                 <collapsible params="id: 'category-' + guid, heading: name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
+                    <div data-bind="template: 'factory-picker'"></div>
                     <div data-bind="foreach: $data.products">
                         <div data-bind="foreach: $data.factories">
                             <div data-bind="template: 'factory-tile'"></div>
