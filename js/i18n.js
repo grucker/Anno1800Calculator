@@ -551,6 +551,10 @@ export let texts = {
         english: "Add building",
         german: "Gebäude hinzufügen"
     },
+    importedInstance: {
+        english: "Built count and productivity come from the game (UXEnhancer)",
+        german: "Anzahl und Produktivität kommen aus dem Spiel (UXEnhancer)"
+    },
     removeInstance: {
         english: "Remove",
         german: "Entfernen"
@@ -1163,29 +1167,6 @@ export let options = {
             "english": "Hide the input fields for producivity",
             "german": "Verberge das Eingabefelder für Produktivität",
             "korean": "생산성 입력 필드 숨기기"
-        }
-    },
-    "showAllConstructableFactories": {
-        "name": "Show all factories constructable in the region",
-        "locaText": {
-            "english": "Show all factories constructable in the region",
-            "german": "Zeige alle Fabriken, die in der Region errichtet werden können"
-        }
-    },
-    "missingBuildingsHighlight": {
-        "name": "Highlight missing buildings",
-        "locaText": {
-            chinese: "高亮缺失的建筑",
-            "english": "Highlight missing buildings",
-            "german": "Fehlende Gebäude hervorheben",
-            "korean": "부족한 건물 강조"
-        }
-    },
-    "utilizeExistingFactories": {
-        "name": "Fully utilize existing factories",
-        "locaText": {
-            "english": "Fully utilize existing factories even when output is not needed",
-            "german": "Vorhandene Fabriken voll auslasten selbst wenn die produzierte Menge nicht benötigt wird"
         }
     },
     "needUnlockConditions": {

@@ -568,13 +568,10 @@ class Island {
             return [...this.populationLevels].sort(comp).slice(0, 2).filter(l => l.residents());
         });
 
+        // the five building types with the most built buildings
         this.top5Factories = ko.computed(() => {
-            var useBuildings = view.settings.missingBuildingsHighlight.checked();
-            var comp = useBuildings
-                ? (a, b) => b.existingBuildings() - a.existingBuildings()
-                : (a, b) => b.buildings() - a.buildings();
-
-            return [...this.factories].sort(comp).slice(0, 5).filter(f => useBuildings ? f.existingBuildings() : f.buildings());
+            var comp = (a, b) => b.existingBuildings() - a.existingBuildings();
+            return [...this.factories].sort(comp).slice(0, 5).filter(f => f.existingBuildings());
         });
 
         if (params.tradeContracts && (!this.region || this.region.guid == 5000000))
@@ -699,7 +696,7 @@ class Island {
                     a.setBuffChecked(false);
                 a.percentBoost(100);
                 a.extraGoodProductionList.checked(true);
-                a.instances.removeAll();
+                a.loadInstances([]); // removes all instances and their workforce
             }
             if (a instanceof ResidenceBuilding) {
                 a.existingBuildings(0);

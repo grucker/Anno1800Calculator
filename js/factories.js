@@ -297,6 +297,8 @@ export class FactoryInstance {
         this.tpmin = factory.tpmin;
 
         this.id = config.id != null ? config.id : factory.nextInstanceId();
+        // filled by the UXEnhancer import; hand-made instances are left alone by it
+        this.imported = !!config.imported;
         this.existingBuildings = createIntInput(parseInt(config.existingBuildings) || 0, 0);
         this.percentBoost = createIntInput(config.percentBoost != null ? parseInt(config.percentBoost) : 100, 1);
         this.boost = ko.pureComputed(() => parseInt(this.percentBoost()) / 100);
@@ -480,6 +482,8 @@ export class FactoryInstance {
             if (this[key])
                 result[key + "Checked"] = this[key + "Checked"]() ? 1 : 0;
         result.items = this.checkedEquipments().map(e => e.item.guid);
+        if (this.imported)
+            result.imported = 1;
         return result;
     }
 }
@@ -628,12 +632,8 @@ export class Factory extends Consumer {
 
         this.initFactoryAmounts();
 
-        this.isHighlightedAsMissing = ko.pureComputed(() => {
-            if (!view.settings.missingBuildingsHighlight.checked())
-                return false;
-
-            return this.buildings() > this.existingBuildings() + ACCURACY;
-        });
+        // this producer has part of a shortfall to close (warning in the trade dialogs)
+        this.isHighlightedAsMissing = ko.pureComputed(() => this.canBeBuiltOnIsland && this.shortfallOutputAmount() > ACCURACY);
         if(this.extraGoodProductionList)
             this.extraGoodsDisplayAmount = ko.pureComputed(() => this.extraGoodProductionList.checked() ? this.extraGoodProductionList.nonZero().reduce((a, b) => a + b.amount(), 0) : 0)
 
@@ -650,9 +650,6 @@ export class Factory extends Consumer {
 
             if (this.region && this.island.region && this.region != this.island.region)
                 return false;
-
-            if (view.settings.showAllConstructableFactories.checked())
-                return true;
 
             if (this.editable()) {
                 if (this.region && this.island.region)
@@ -843,6 +840,18 @@ export class Factory extends Consumer {
         this.instanceIdCounter = Math.max(this.instanceIdCounter, inst.id);
         this.instances.push(inst);
         return inst;
+    }
+
+    /**
+     * The instance the UXEnhancer import writes to, created on first use
+     * @param {boolean} create
+     * @returns {FactoryInstance|null}
+     */
+    importedInstance(create = true) {
+        var inst = this.instances().find(i => i.imported);
+        if (!inst && create)
+            inst = this.addInstance({ imported: true, percentBoost: 100 });
+        return inst || null;
     }
 
     removeInstance(inst) {

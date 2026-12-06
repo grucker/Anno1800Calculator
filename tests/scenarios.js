@@ -165,6 +165,31 @@ const G = {
         await re.context.close();
     }
 
+    // --- UXEnhancer import goes to one imported instance per type
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);
+        await page.evaluate(HELPERS);
+        const r = await page.evaluate(async G => {
+            const bakery = T.get(G.bakery);
+            const own = bakery.addInstance({ existingBuildings: 2, percentBoost: 150 });
+            const run = async payload => {
+                window.fetch = async () => ({ json: async () => payload });
+                await window.reader.handleResponse();
+            };
+            await run({ islandName: 'Test', [G.bakery]: { existingBuildings: 5, percentBoost: 120 } });
+            const first = bakery.instances().map(i => i.serialize());
+            await run({ islandName: 'Test', [G.bakery]: { existingBuildings: 6, percentBoost: 110 } });
+            const second = bakery.instances().map(i => i.serialize());
+            return { first, second, own: own.serialize() };
+        }, G);
+        const imp = r.second.filter(i => i.imported);
+        check('import creates one imported instance and leaves the hand-made one alone',
+            r.first.length === 2 && r.own.existingBuildings === 2 && r.own.percentBoost === 150, JSON.stringify(r));
+        check('a second import updates the same imported instance', r.second.length === 2 && imp.length === 1 && imp[0].existingBuildings === 6 && imp[0].percentBoost === 110, JSON.stringify(r.second));
+        check('no page errors', errors.length === 0, errors.join('\n'));
+        await context.close();
+    }
+
     // --- coal from kilns and mines on one island
     {
         const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('2-old-world-all-tiers').localStorage);
