@@ -1,6 +1,8 @@
 // Compares the changed calculator (index.html) against the frozen baseline copy
 // (baseline/index.html) on the test islands in tests/fixtures/.
 //
+// Also saves the changed calculator, reloads it and checks that nothing changed.
+//
 // Run with: npm test            (summary)
 //           npm test -- -v      (also list every difference, expected or not)
 //           npm test -- 3-old   (only fixtures whose name contains "3-old")
@@ -31,6 +33,16 @@ async function run(browser, fixtureName) {
         await applyImport(page, fixture.uxImport);
         result[which] = await lib.snapshot(page, fixture.island);
         result[which].errors = errors;
+        if (which === 'current')
+            result.saved = await lib.dumpStorage(page);
+        await context.close();
+    }
+
+    // save and reload: the changed calculator must read back exactly what it saved
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', result.saved);
+        result.reloaded = await lib.snapshot(page, fixture.island);
+        result.reloaded.errors = errors;
         await context.close();
     }
     return { fixture, ...result };
@@ -55,7 +67,7 @@ function findExpected(fixtureName, metric, key) {
     const unusedExpectations = [];
 
     for (const name of fixtures) {
-        const { fixture, baseline, current } = await run(browser, name);
+        const { fixture, baseline, current, reloaded } = await run(browser, name);
         const names = Object.assign({}, baseline.names, current.names);
         let compared = 0;
         const unexpected = [], expected = [];
@@ -78,6 +90,20 @@ function findExpected(fixtureName, metric, key) {
                     unexpected.push(row);
             }
         }
+
+        // reload check: every metric, no tolerance for expected differences
+        for (const metric of metrics.default) {
+            const keys = new Set([...Object.keys(current[metric] || {}), ...Object.keys(reloaded[metric] || {})]);
+            for (const key of keys) {
+                const a = (current[metric] || {})[key] || 0;
+                const b = (reloaded[metric] || {})[key] || 0;
+                compared++;
+                if (Math.abs(a - b) > TOLERANCE)
+                    unexpected.push({ metric: metric + '*', key, name: (names[key] || key) + ' after reload', baseline: a, current: b });
+            }
+        }
+        for (const e of reloaded.errors)
+            current.errors.push('after reload: ' + e);
 
         for (const e of (expectedDifferences[name] || []))
             if (!usedExpectations.has(e) && !e.optional)

@@ -22,7 +22,7 @@ export class Consumer extends NamedElement {
 
         this.boost = ko.observable(1);
         this.editable = ko.observable(false);
-        this.existingBuildings = createIntInput(0, 0).extend({ deferred: true });
+        this.initExistingBuildings();
         this.lockDLCIfSet(this.existingBuildings);
 
         this.useinputAmountByExistingBuildings = ko.observable(true);
@@ -43,6 +43,10 @@ export class Consumer extends NamedElement {
         this.lockDLCIfSet(this.buildings);
         
         this.notes = ko.observable("");
+    }
+
+    initExistingBuildings() {
+        this.existingBuildings = createIntInput(0, 0).extend({ deferred: true });
     }
 
     getInputs() {
@@ -225,6 +229,36 @@ export class Buff extends NamedElement {
     }
 }
 
+/**
+ * One entry in a building section, e.g. "Charcoal Kiln, 4 built, 150%".
+ * A building type (Factory) can have several instances.
+ */
+export class FactoryInstance {
+    /**
+     * @param {Factory} factory
+     * @param {{id?: number, existingBuildings?: number, percentBoost?: number}} config
+     */
+    constructor(factory, config = {}) {
+        this.factory = factory;
+        this.id = config.id != null ? config.id : factory.nextInstanceId();
+        this.existingBuildings = createIntInput(parseInt(config.existingBuildings) || 0, 0);
+        this.percentBoost = createIntInput(config.percentBoost != null ? parseInt(config.percentBoost) : 100, 1);
+        this.boost = ko.pureComputed(() => parseInt(this.percentBoost()) / 100);
+    }
+
+    serialize() {
+        return {
+            id: this.id,
+            existingBuildings: parseInt(this.existingBuildings()),
+            percentBoost: parseInt(this.percentBoost())
+        };
+    }
+
+    isDefault() {
+        return parseInt(this.existingBuildings()) === 0 && parseInt(this.percentBoost()) === 100;
+    }
+}
+
 export class Factory extends Consumer {
     constructor(config, assetsMap, island) {
         super(config, assetsMap, island);
@@ -294,9 +328,20 @@ export class Factory extends Consumer {
 
         this.inputAmountByExtraGoods = ko.observable(0);
 
-
-
-        this.percentBoost = createIntInput(100, 1);
+        // productivity of the type = productivity of its first instance
+        this.percentBoost = ko.pureComputed({
+            read: () => {
+                var inst = this.instances()[0];
+                return inst ? inst.percentBoost() : 100;
+            },
+            write: val => {
+                var inst = this.instances()[0];
+                if (inst)
+                    inst.percentBoost(val);
+                else if (isFinite(parseInt(val)) && parseInt(val) !== 100)
+                    this.addInstance({ percentBoost: val });
+            }
+        });
         this.percentBoost.subscribe((val) => {
             this.boost(val / 100);
         });
@@ -455,6 +500,77 @@ export class Factory extends Consumer {
         });
     }
 
+
+    initExistingBuildings() {
+        /** @type {KnockoutObservableArray<FactoryInstance>} */
+        this.instances = ko.observableArray([]);
+        this.instanceIdCounter = 0;
+
+        // built buildings of the type = sum over its instances
+        // writing sets the total by changing the first instance
+        this.existingBuildings = ko.pureComputed({
+            read: () => {
+                var sum = 0;
+                for (var inst of this.instances())
+                    sum += parseInt(inst.existingBuildings()) || 0;
+                return sum;
+            },
+            write: val => {
+                val = parseInt(val);
+                if (!isFinite(val))
+                    return;
+
+                var insts = this.instances();
+                if (!insts.length) {
+                    if (val > 0)
+                        this.addInstance({ existingBuildings: val });
+                    return;
+                }
+
+                var others = 0;
+                for (var i = 1; i < insts.length; i++)
+                    others += parseInt(insts[i].existingBuildings()) || 0;
+                insts[0].existingBuildings(Math.max(0, val - others));
+            }
+        }).extend({ deferred: true });
+    }
+
+    nextInstanceId() {
+        return ++this.instanceIdCounter;
+    }
+
+    /**
+     * @param {{id?: number, existingBuildings?: number, percentBoost?: number}} config
+     * @returns {FactoryInstance}
+     */
+    addInstance(config = {}) {
+        var inst = new FactoryInstance(this, config);
+        this.instanceIdCounter = Math.max(this.instanceIdCounter, inst.id);
+        this.instances.push(inst);
+        return inst;
+    }
+
+    removeInstance(inst) {
+        this.instances.remove(inst);
+    }
+
+    /**
+     * Replace all instances, e.g. when loading a save
+     * @param {Array<{id?: number, existingBuildings?: number, percentBoost?: number}>} configs
+     */
+    loadInstances(configs) {
+        var insts = [];
+        for (var c of (configs || [])) {
+            var inst = new FactoryInstance(this, c);
+            this.instanceIdCounter = Math.max(this.instanceIdCounter, inst.id);
+            insts.push(inst);
+        }
+        this.instances(insts);
+    }
+
+    serializeInstances() {
+        return this.instances().map(i => i.serialize());
+    }
 
     getOutputs() {
         return this.outputs || [];

@@ -149,7 +149,7 @@ class Island {
         });
 
         // procedures to persist inputs
-        var persistBool, persistInt, persistFloat, persistString;
+        var persistBool, persistInt, persistFloat, persistString, persistInstances;
 
         if (localStorage) {
             persistBool = (obj, attributeName, storageName) => {
@@ -214,8 +214,29 @@ class Island {
                 }
             }
 
+            // built instances of a factory type, saved as one JSON list per type
+            // saves from v11.1 and older only have one count and one productivity per type
+            persistInstances = (f) => {
+                let id = `${f.guid}.instances`;
+                let saved = localStorage.getItem(id);
+                if (saved != null) {
+                    f.loadInstances(typeof saved === "string" ? JSON.parse(saved) : saved);
+                } else {
+                    let existing = parseInt(localStorage.getItem(`${f.guid}.existingBuildings`)) || 0;
+                    let boost = localStorage.getItem(`${f.guid}.percentBoost`);
+                    boost = boost != null ? parseInt(boost) : 100;
+                    if (existing > 0 || boost !== 100)
+                        f.loadInstances([{ existingBuildings: existing, percentBoost: boost }]);
+                    else
+                        f.loadInstances([]);
+                }
+
+                let serialized = ko.pureComputed(() => JSON.stringify(f.serializeInstances()));
+                serialized.subscribe(val => localStorage.setItem(id, val));
+            }
+
         } else {
-            persistBool = persistFloat = persistInt = persistString = () => { };
+            persistBool = persistFloat = persistInt = persistString = persistInstances = () => { };
         }
 
         // objects
@@ -314,7 +335,7 @@ class Island {
             persistBool(f, "fertilizerModuleChecked", `${f.guid}.fertilizerModule.checked`);
             persistBool(f, "palaceBuffChecked", `${f.guid}.palaceBuff.checked`);
             persistBool(f, "setBuffChecked", `${f.guid}.setBuff.checked`);
-            persistInt(f, "percentBoost");
+            persistInstances(f);
             persistBool(f.extraGoodProductionList, "checked", `${f.guid}.extraGoodProductionList.checked`);
         }
 
@@ -497,7 +518,8 @@ class Island {
         }
 
         for (let f of this.consumers) {
-            persistInt(f, "existingBuildings");
+            if (!(f instanceof Factory))
+                persistInt(f, "existingBuildings"); // factories save their instances instead
             persistString(f, "notes");
             if (f.workforceDemand)
                 persistInt(f.workforceDemand, "percentBoost", `${f.guid}.workforce.percentBoost`);
@@ -604,6 +626,7 @@ class Island {
                     a.setBuffChecked(false);
                 a.percentBoost(100);
                 a.extraGoodProductionList.checked(true);
+                a.instances.removeAll();
             }
             if (a instanceof ResidenceBuilding) {
                 a.existingBuildings(0);
