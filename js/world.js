@@ -610,8 +610,36 @@ class Island {
             return p.factories.find(ok) || null;
         };
 
+        // All Islands view: each good's shortfall summed over every island. An island's demand includes
+        // its exports (trade routes, docklands contracts) and its supply includes its imports,
+        // so goods moved between islands cancel out and only trade with outside parties remains.
+        this.combinedShortfall = ko.pureComputed(() => {
+            var sums = new Map();
+            for (var isl of view.islands()) {
+                if (isl.isAllIslands())
+                    continue;
+                for (var p of isl.products)
+                    if (p.shortfall && p.available())
+                        sums.set(p.guid, (sums.get(p.guid) || 0) + p.shortfall());
+            }
+            return sums;
+        });
+        var combinedList = (sign) => {
+            var sums = this.combinedShortfall();
+            var result = [];
+            for (var p of orderedProducts()) {
+                var amount = sign * (sums.get(p.guid) || 0);
+                if (amount > ACCURACY)
+                    result.push({ product: p, factory: null, buildFactory: null, amount: amount, isImport: false });
+            }
+            return result;
+        };
+
         // goods whose demand is not covered by built buildings and imports, in t/min
         this.requiredResources = ko.pureComputed(() => {
+            if (this.isAllIslands())
+                return combinedList(1);
+
             var result = [];
             for (var p of orderedProducts()) {
                 if (!p.shortfall || !p.available())
@@ -637,6 +665,9 @@ class Island {
 
         // goods the island makes above its consumption (supply - demand), in t/min
         this.overProduction = ko.pureComputed(() => {
+            if (this.isAllIslands())
+                return combinedList(-1);
+
             var result = [];
             for (var p of orderedProducts()) {
                 if (!p.shortfall || !p.available())

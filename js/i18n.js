@@ -555,6 +555,10 @@ export let texts = {
         english: "Produced above the island's consumption (t/min)",
         german: "Mehr produziert, als die Insel verbraucht (t/min)"
     },
+    allIslandsTotals: {
+        english: "Totals over all islands, including trade routes and docklands. Goods traded between your islands cancel out.",
+        german: "Summen über alle Inseln, inklusive Handelsrouten und Docklands. Zwischen deinen Inseln gehandelte Waren heben sich auf."
+    },
     clickToAddEntry: {
         english: "Click to add an entry for",
         german: "Klicken, um einen Eintrag hinzuzufügen für"

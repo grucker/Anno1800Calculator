@@ -244,6 +244,54 @@ const G = {
         await context.close();
     }
 
+    // --- All Islands view: combined totals, trade routes between islands cancel out, no building sections
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);
+        await page.evaluate(HELPERS);
+        await page.evaluate(G => {
+            view.islandManager.create('Second', view.assetsMap.get(180023));
+            const b = view.islands().find(i => i.name() === 'Second');
+            b.assetsMap.get(G.bakery).addInstance({ existingBuildings: 6 });
+            T.get(G.grainFarm).addInstance({ existingBuildings: 1 });
+        }, G);
+        await lib.settle(page);
+        const sumIslands = G => {
+            const isls = view.islands().filter(i => !i.isAllIslands());
+            const sum = g => isls.reduce((a, i) => a + i.assetsMap.get(g).shortfall(), 0);
+            const all = view.islands().find(i => i.isAllIslands());
+            const find = (list, g) => (list().find(x => x.product.guid === g) || {}).amount || 0;
+            return {
+                bread: sum(G.bread), allOver: find(all.overProduction, G.bread), allReq: find(all.requiredResources, G.bread),
+                flour: sum(G.flour), allFlour: find(all.requiredResources, G.flour),
+            };
+        };
+        const r1 = await page.evaluate(sumIslands, G);
+        check('All Islands Over Production = surplus summed over islands (bread)', r1.bread < 0 && Math.abs(r1.allOver + r1.bread) < 1e-6 && r1.allReq === 0, JSON.stringify(r1));
+        check('All Islands Required Resources = shortfall summed over islands (flour)', r1.flour > 0 && Math.abs(r1.allFlour - r1.flour) < 1e-6, JSON.stringify(r1));
+
+        // a trade route Second -> Test for bread must not change the combined numbers
+        await page.evaluate(G => {
+            const b = view.islands().find(i => i.name() === 'Second');
+            const list = T.get(G.bakery).tradeList;
+            list.selectedIsland(b); list.export(false); list.newAmount(1); list.create();
+        }, G);
+        await lib.settle(page);
+        const r2 = await page.evaluate(sumIslands, G);
+        const routeDid = await page.evaluate(G => T.get(G.bread).supply(), G);
+        check('a trade route between islands changes the islands but not the combined total', routeDid > 0.99 && Math.abs(r2.allOver - r1.allOver) < 1e-6, JSON.stringify({ r1, r2, routeDid }));
+
+        await page.evaluate(() => { view.island(view.islands().find(i => i.isAllIslands())); });
+        await lib.settle(page);
+        const dom = await page.evaluate(() => ({
+            pickers: [...document.querySelectorAll('.ui-fchain-picker')].filter(e => e.offsetParent).length,
+            publicVisible: [...document.querySelectorAll('.ui-service-building-item')].filter(e => e.offsetParent).length,
+            overTiles: [...document.querySelectorAll('.ui-overproduction-resource')].filter(e => e.offsetParent).length,
+        }));
+        check('All Islands view hides building sections and public buildings, shows Over Production', dom.pickers === 0 && dom.publicVisible === 0 && dom.overTiles > 0, JSON.stringify(dom));
+        check('no page errors', errors.length === 0, errors.join('\n'));
+        await context.close();
+    }
+
     // --- coal from kilns and mines on one island
     {
         const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('2-old-world-all-tiers').localStorage);

@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <!-- ?v=... makes the browser load the new file after an update instead of a cached copy -->
-    <link rel="stylesheet" href="./style.css?v=fork-5" />
+    <link rel="stylesheet" href="./style.css?v=fork-6" />
 
     <!-- jQuery library -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -25,7 +25,7 @@
     <!--<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.0/knockout-min.js"></script>-->
 
     <!-- <script src="js/params.js"></script> -->
-    <script src="./dist/calculator.bundle.js?v=fork-5"></script>
+    <script src="./dist/calculator.bundle.js?v=fork-6"></script>
 
 </head>
 <body>
@@ -141,6 +141,7 @@
             <!-- required resources: shortfall per good in t/min -->
             <div data-bind="visible: $root.island().requiredResources().length">
                 <collapsible params="id: 'required-resources', heading: $root.texts.requiredResources.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
+                    <div class="text-muted small mb-2" data-bind="visible: $root.island().isAllIslands(), text: $root.texts.allIslandsTotals.name"></div>
                     <div class="inline-list-stretched" data-bind="with: $root.island()">
                         <div class="ui-tier-input fleft" data-bind="template: {name: 'required-tile', foreach: $data.requiredResources}">
                         </div>
@@ -184,7 +185,8 @@
 
             <!-- /required workforce field -->
             <!-- public buildings -->
-            <div data-bind="visible:  $root.island().publicBuildingsSectionVisible()">
+            <!-- the All Islands view only shows totals, no building sections -->
+            <div data-bind="visible: !$root.island().isAllIslands() && $root.island().publicBuildingsSectionVisible()">
                 <collapsible params="id: 'category-public-buildings', heading: $root.texts.publicBuildings.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
 
                     <div data-bind="foreach: $root.template.powerPlants.concat($root.template.publicServices)">
@@ -308,6 +310,7 @@
 
             <!-- /public buildings -->
             <!-- required factories by category -->
+            <!-- ko ifnot: $root.island().isAllIslands() -->
             <div data-bind="foreach: { data: $root.template.categories, as: 'category'}">
                 <collapsible params="id: 'category-' + guid, heading: name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
                     <!-- picker and entry tiles in one row with even gaps -->
@@ -321,6 +324,7 @@
                     </div>
                 </collapsible>
             </div>
+            <!-- /ko -->
             <!-- /required factories by category -->
         </div>
     </div>
