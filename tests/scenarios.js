@@ -89,6 +89,23 @@ const G = {
         check('Over Production lists the bread surplus (supply - demand)', r2.listed != null && near(r2.listed, r.supply - r.demand) && !r2.required, JSON.stringify(r2));
         check('workforce counts built buildings of all instances', near(r.workforce, 3 * r.perBuilding), JSON.stringify(r));
 
+        // chain depth shading: flour only feeds bakeries (1 level down), grain feeds the mills (2 down),
+        // goods residents need directly stay unshaded
+        r2.depth = await page.evaluate(G => {
+            const list = T.isl().requiredResources();
+            const depthOf = guid => { const e = list.find(x => x.product === T.get(guid)); return e ? e.depth : null; };
+            const tiles = Array.from(document.querySelectorAll('.ui-required-resource:not(.ui-overproduction-resource)'));
+            const flourIdx = list.findIndex(x => x.product === T.get(G.flour));
+            return {
+                flour: depthOf(G.flour), grain: depthOf(G.grain),
+                flourTile: flourIdx >= 0 ? tiles[flourIdx].className : null,
+                needDepths: list.filter(x => x.product.factories.some(f => f.demands().some(d => d.amount() > 1e-6 && !d.consumer))).map(x => x.depth),
+            };
+        }, G);
+        check('flour is shaded one level down, grain two levels down',
+            r2.depth.flour === 1 && (r2.depth.grain === null || r2.depth.grain === 2) && /chain-depth-1/.test(r2.depth.flourTile), JSON.stringify(r2.depth));
+        check('goods residents need directly are not shaded', r2.depth.needDepths.every(d => d === 0), JSON.stringify(r2.depth));
+
         // per-instance module on grain farms
         r = await page.evaluate(G => {
             const farm = T.get(G.grainFarm);
