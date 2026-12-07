@@ -287,6 +287,17 @@ const G = {
             publicVisible: [...document.querySelectorAll('.ui-service-building-item')].filter(e => e.offsetParent).length,
             overTiles: [...document.querySelectorAll('.ui-overproduction-resource')].filter(e => e.offsetParent).length,
         }));
+        const res = await page.evaluate(() => {
+            const isls = view.islands().filter(i => !i.isAllIslands());
+            const all = view.islands().find(i => i.isAllIslands());
+            const out = {};
+            for (const c of all.combinedResidents())
+                out[c.level.guid] = { houses: c.houses, residents: c.residents, expected: isls.reduce((a, i) => a + i.assetsMap.get(c.level.guid).residents(), 0) };
+            return { out, inputs: [...document.querySelectorAll('#residents-view input')].filter(e => e.offsetParent).length,
+                tiles: [...document.querySelectorAll('.ui-combined-residents')].filter(e => e.offsetParent).length };
+        });
+        const ok = Object.keys(res.out).length >= 2 && Object.values(res.out).every(v => v.residents === v.expected && v.residents > 0);
+        check('All Islands shows read-only resident totals summed over islands, no inputs', ok && res.inputs === 0 && res.tiles === Object.keys(res.out).length, JSON.stringify(res));
         check('All Islands view hides building sections and public buildings, shows Over Production', dom.pickers === 0 && dom.publicVisible === 0 && dom.overTiles > 0, JSON.stringify(dom));
         check('no page errors', errors.length === 0, errors.join('\n'));
         await context.close();

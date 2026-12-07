@@ -1067,3 +1067,22 @@ right connector from last child*/
 .ui-required-resource.not-buildable {
     cursor: default;
 }
+
+/* All Islands: read-only resident totals */
+.ui-combined-residents {
+    min-width: 7rem;
+    margin-bottom: 0.5rem;
+}
+
+.ui-combined-residents-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: bold;
+}
+
+.ui-combined-residents-row .icon-sm {
+    background: #6c757d;
+    border-radius: 3px;
+    padding: 2px;
+}

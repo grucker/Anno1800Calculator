@@ -624,6 +624,26 @@ class Island {
             }
             return sums;
         });
+        // All Islands view: houses and residents per population tier, summed over every island
+        this.combinedResidents = ko.pureComputed(() => {
+            var result = [];
+            for (var level of this.populationLevels) {
+                var houses = 0, residents = 0;
+                for (var isl of view.islands()) {
+                    if (isl.isAllIslands())
+                        continue;
+                    var l = isl.assetsMap.get(level.guid);
+                    if (!l)
+                        continue;
+                    houses += l.existingBuildings();
+                    residents += l.residents();
+                }
+                if (houses > 0 || residents > 0)
+                    result.push({ level: level, houses: houses, residents: residents });
+            }
+            return result;
+        });
+
         var combinedList = (sign) => {
             var sums = this.combinedShortfall();
             var result = [];

@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <!-- ?v=... makes the browser load the new file after an update instead of a cached copy -->
-    <link rel="stylesheet" href="./style.css?v=fork-6" />
+    <link rel="stylesheet" href="./style.css?v=fork-7" />
 
     <!-- jQuery library -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -25,7 +25,7 @@
     <!--<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.0/knockout-min.js"></script>-->
 
     <!-- <script src="js/params.js"></script> -->
-    <script src="./dist/calculator.bundle.js?v=fork-6"></script>
+    <script src="./dist/calculator.bundle.js?v=fork-7"></script>
 
 </head>
 <body>
@@ -131,10 +131,32 @@
                         <!-- <div class="ui-tier-icon">
                             <img src="/img/icons/gui_icon_map_0-17-10.png" alt="Old World" width="46" height="46">
                         </div> -->
+                        <!-- ko ifnot: $root.island().isAllIslands() -->
                         <div data-bind="template: {name: 'population-tile', foreach: $root.template.populationLevels}">
                         </div>
+                        <!-- /ko -->
+                        <!-- All Islands: read-only houses and residents per tier, summed over all islands -->
+                        <!-- ko if: $root.island().isAllIslands() -->
+                        <div data-bind="foreach: $root.island().combinedResidents()">
+                            <div class="ui-tier-unit ui-combined-residents">
+                                <div class="ui-tier-unit-icon mb-1">
+                                    <img class="icon-tile" data-bind="attr: { src: $data.level.icon ? $data.level.icon : null, alt: $data.level.name }">
+                                </div>
+                                <div class="ui-tier-unit-name" data-bind="visible: !$root.settings.hideNames.checked(), text: $data.level.name"></div>
+                                <div class="ui-combined-residents-row" data-bind="attr: {title: $root.texts.residences.name}">
+                                    <img class="icon-sm icon-light" src="./icons/icon_house_white.png" />
+                                    <span data-bind="text: formatNumber($data.houses)"></span>
+                                </div>
+                                <div class="ui-combined-residents-row" data-bind="attr: {title: $root.texts.residents.name}">
+                                    <img class="icon-sm icon-light" src="./icons/icon_resource_population.png" />
+                                    <span data-bind="text: formatNumber($data.residents)"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-muted small" data-bind="visible: !$root.island().combinedResidents().length, text: $root.texts.allIslandsNoResidents.name"></div>
+                        <!-- /ko -->
                     </div>
-                    <btn class="btn btn-light float-right align-middle" data-bind="click: () => $root.island().reset(), text: $root.texts.reset.name()">Reset</btn>
+                    <btn class="btn btn-light float-right align-middle" data-bind="visible: !$root.island().isAllIslands(), click: () => $root.island().reset(), text: $root.texts.reset.name()">Reset</btn>
                 </div>
             </fieldset>
             <!-- /population input field -->
