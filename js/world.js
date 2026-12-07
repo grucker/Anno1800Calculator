@@ -130,6 +130,8 @@ class Island {
             this.isAllIslands = function () { return true; };
         }
         this.storage = localStorage;
+        this.summaryRegion = null; // set on the per-region summary pages, see IslandManager.createRegionSummary
+        this.isRegionSummary = function () { return false; };
 
         this.session = session || this.storage.getItem("session");
         this.session = this.session instanceof Session ? this.session : view.assetsMap.get(this.session);
@@ -610,56 +612,61 @@ class Island {
             return p.factories.find(ok) || null;
         };
 
-        // All Islands view: each good's shortfall summed over every island. An island's demand includes
-        // its exports (trade routes, docklands contracts) and its supply includes its imports,
-        // so goods moved between islands cancel out and only trade with outside parties remains.
-        this.combinedShortfall = ko.pureComputed(() => {
-            var sums = new Map();
-            for (var isl of view.islands()) {
-                if (isl.isAllIslands())
-                    continue;
-                for (var p of isl.products)
-                    if (p.shortfall && p.available())
-                        sums.set(p.guid, (sums.get(p.guid) || 0) + p.shortfall());
-            }
-            return sums;
-        });
-        // All Islands view: houses and residents per population tier, summed over every island
-        this.combinedResidents = ko.pureComputed(() => {
-            var result = [];
-            for (var level of this.populationLevels) {
-                var houses = 0, residents = 0;
-                for (var isl of view.islands()) {
-                    if (isl.isAllIslands())
-                        continue;
-                    var l = isl.assetsMap.get(level.guid);
-                    if (!l)
-                        continue;
-                    houses += l.existingBuildings();
-                    residents += l.residents();
-                }
-                if (houses > 0 || residents > 0)
-                    result.push({ level: level, houses: houses, residents: residents });
-            }
-            return result;
-        });
+        // All Islands view (and the per-region summary pages built from it): each good's shortfall summed
+        // over every island (of the region). An island's demand includes its exports (trade routes, docklands
+        // contracts) and its supply includes its imports, so goods moved between the included islands cancel
+        // out and only trade with islands outside the summary or other parties remains.
+        // target is the island object the totals are attached to; region null means all islands.
+        this.defineCombinedTotals = (target, region) => {
+            var included = () => view.islands().filter(isl => !isl.isAllIslands() && (!region || isl.region === region));
 
-        var combinedList = (sign) => {
-            var sums = this.combinedShortfall();
-            var result = [];
-            for (var p of orderedProducts()) {
-                var amount = sign * (sums.get(p.guid) || 0);
-                if (amount > ACCURACY)
-                    result.push({ product: p, factory: null, buildFactory: null, amount: amount, isImport: false });
-            }
-            return result;
+            target.combinedShortfall = ko.pureComputed(() => {
+                var sums = new Map();
+                for (var isl of included())
+                    for (var p of isl.products)
+                        if (p.shortfall && p.available())
+                            sums.set(p.guid, (sums.get(p.guid) || 0) + p.shortfall());
+                return sums;
+            });
+
+            // houses and residents per population tier, summed over the included islands
+            target.combinedResidents = ko.pureComputed(() => {
+                var result = [];
+                var isls = included();
+                for (var level of this.populationLevels) {
+                    var houses = 0, residents = 0;
+                    for (var isl of isls) {
+                        var l = isl.assetsMap.get(level.guid);
+                        if (!l)
+                            continue;
+                        houses += l.existingBuildings();
+                        residents += l.residents();
+                    }
+                    if (houses > 0 || residents > 0)
+                        result.push({ level: level, houses: houses, residents: residents });
+                }
+                return result;
+            });
+
+            var combinedList = (sign) => {
+                var sums = target.combinedShortfall();
+                var result = [];
+                for (var p of orderedProducts()) {
+                    var amount = sign * (sums.get(p.guid) || 0);
+                    if (amount > ACCURACY)
+                        result.push({ product: p, factory: null, buildFactory: null, amount: amount, isImport: false });
+                }
+                return result;
+            };
+
+            target.requiredResources = ko.pureComputed(() => combinedList(1));
+            target.overProduction = ko.pureComputed(() => combinedList(-1));
         };
 
         // goods whose demand is not covered by built buildings and imports, in t/min
-        this.requiredResources = ko.pureComputed(() => {
-            if (this.isAllIslands())
-                return combinedList(1);
-
+        if (this.isAllIslands())
+            this.defineCombinedTotals(this, null);
+        else this.requiredResources = ko.pureComputed(() => {
             var result = [];
             for (var p of orderedProducts()) {
                 if (!p.shortfall || !p.available())
@@ -684,10 +691,7 @@ class Island {
         });
 
         // goods the island makes above its consumption (supply - demand), in t/min
-        this.overProduction = ko.pureComputed(() => {
-            if (this.isAllIslands())
-                return combinedList(-1);
-
+        if (!this.isAllIslands()) this.overProduction = ko.pureComputed(() => {
             var result = [];
             for (var p of orderedProducts()) {
                 if (!p.shortfall || !p.available())
@@ -870,8 +874,23 @@ export class IslandManager {
         this.allIslands = allIslands;
         view.islands.unshift(allIslands);
         this.serverNamesMap.set(allIslands.name(), allIslands);
+
+        // one summary page per region, shown in the island drop-down while at least one island is in that region
+        this.regionSummaries = view.regions.map(r => this.createRegionSummary(r));
+        view.islandOptions = ko.pureComputed(() => {
+            var islands = view.islands();
+            var used = new Set(islands.filter(i => !i.isAllIslands()).map(i => i.region));
+            var summaries = this.regionSummaries.filter(s => used.has(s.summaryRegion));
+            return [allIslands].concat(summaries, islands.filter(i => !i.isAllIslands()));
+        });
+        // leave a summary page whose region no longer has islands
+        view.islandOptions.subscribe(options => {
+            if (view.island() && options.indexOf(view.island()) == -1)
+                view.island(allIslands);
+        });
+
         if (!view.island())
-            view.island(allIslands);
+            view.island(view.islandOptions().find(s => s.isRegionSummary() && s.name() == islandName) || allIslands);
 
 
 
@@ -894,6 +913,18 @@ export class IslandManager {
 
             return this.serverNamesMap.has(name) && this.serverNamesMap.get(name).name() == name;
         });
+    }
+
+    // a read-only page that behaves like All Islands but only sums the islands of one region;
+    // it inherits everything else from the All Islands object so the page bindings keep working
+    createRegionSummary(region) {
+        var summary = Object.create(this.allIslands);
+        summary.summaryRegion = region;
+        summary.isRegionSummary = function () { return true; };
+        summary.name = ko.pureComputed(() => `${region.name()} - ${view.texts.allIslands.name()}`);
+        summary.sessionExtendedName = summary.name;
+        this.allIslands.defineCombinedTotals(summary, region);
+        return summary;
     }
 
     create(name, session) {

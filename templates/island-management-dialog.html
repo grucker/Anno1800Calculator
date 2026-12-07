@@ -12,7 +12,7 @@
                         <span class="input-group-text" data-bind="text: $root.texts.selectedIsland.name">Select Island</span>
                     </div>
 
-                    <select name="islands" class="custom-select" id="islands" data-bind="value: $root.island, options: $root.islands, optionsText: i => i.sessionExtendedName()"></select>
+                    <select name="islands" class="custom-select" id="islands" data-bind="value: $root.island, options: $root.islandOptions, optionsText: i => i.sessionExtendedName()"></select>
                     <div class="input-group-append">
                         <button class="btn btn-secondary" data-bind="disable: $root.island().isAllIslands(), click: () => $root.islandManager.startRename($root.island())">
                             <span class="fa fa-pencil"> </span>
