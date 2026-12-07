@@ -601,6 +601,15 @@ class Island {
             return products;
         };
 
+        // building a click on a Required Resources / Over Production tile adds:
+        // the preferred producer if it can be built here, else any producer that can
+        var buildableProducer = (p, preferred) => {
+            var ok = f => f && f.canBeBuiltOnIsland && f.available();
+            if (ok(preferred))
+                return preferred;
+            return p.factories.find(ok) || null;
+        };
+
         // goods whose demand is not covered by built buildings and imports, in t/min
         this.requiredResources = ko.pureComputed(() => {
             var result = [];
@@ -621,7 +630,7 @@ class Island {
                         factory = f;
                 }
 
-                result.push({ product: p, factory: factory, amount: amount, isImport: importAmount > amount / 2 });
+                result.push({ product: p, factory: factory, buildFactory: buildableProducer(p, factory), amount: amount, isImport: importAmount > amount / 2 });
             }
             return result;
         });
@@ -642,7 +651,7 @@ class Island {
                     if (!factory || f.builtOutputAmount() > factory.builtOutputAmount())
                         factory = f;
 
-                result.push({ product: p, factory: factory, amount: amount });
+                result.push({ product: p, factory: factory, buildFactory: buildableProducer(p, factory), amount: amount });
             }
             return result;
         });

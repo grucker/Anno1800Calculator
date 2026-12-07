@@ -58,6 +58,34 @@ const G = {
             const entry = T.isl().overProduction().find(x => x.product === T.get(G.bread));
             return { listed: entry ? entry.amount : null, required: T.isl().requiredResources().some(x => x.product === T.get(G.bread)) };
         }, G);
+        r2.click = await page.evaluate(async G => {
+            const bakery = T.get(G.bakery);
+            const before = bakery.instances().length;
+            const idx = T.isl().overProduction().findIndex(x => x.product === T.get(G.bread));
+            const tile = document.querySelectorAll('.ui-overproduction-resource')[idx];
+            tile.click();
+            await new Promise(r => setTimeout(r, 50));
+            const added = bakery.instances()[bakery.instances().length - 1];
+            return { before, after: bakery.instances().length, built: added.existingBuildings(), dialogOpen: $('#factory-config-dialog').hasClass('show') };
+        }, G);
+        check('clicking an Over Production tile adds a 0-built entry of its producer, no popup',
+            r2.click.after === r2.click.before + 1 && r2.click.built === 0 && !r2.click.dialogOpen, JSON.stringify(r2.click));
+        r2.req = await page.evaluate(async G => {
+            const flour = T.get(G.flour);
+            const entry = T.isl().requiredResources().find(x => x.product === flour);
+            const f = entry.buildFactory;
+            const before = f.instances().length;
+            const idx = T.isl().requiredResources().indexOf(entry);
+            const tile = document.querySelectorAll('.ui-required-resource:not(.ui-overproduction-resource)')[idx];
+            tile.click();
+            await new Promise(r => setTimeout(r, 50));
+            const out = { name: f.name(), before, after: f.instances().length, built: f.instances()[f.instances().length - 1].existingBuildings(), dialogOpen: $('#factory-config-dialog').hasClass('show') };
+            f.removeInstance(f.instances()[f.instances().length - 1]);
+            return out;
+        }, G);
+        check('clicking a Required Resources tile adds a 0-built entry of its producer, no popup',
+            r2.req.after === r2.req.before + 1 && r2.req.built === 0 && !r2.req.dialogOpen, JSON.stringify(r2.req));
+        await page.evaluate(G => { const b = T.get(G.bakery); b.removeInstance(b.instances()[b.instances().length - 1]); }, G);
         check('Over Production lists the bread surplus (supply - demand)', r2.listed != null && near(r2.listed, r.supply - r.demand) && !r2.required, JSON.stringify(r2));
         check('workforce counts built buildings of all instances', near(r.workforce, 3 * r.perBuilding), JSON.stringify(r));
 

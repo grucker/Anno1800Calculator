@@ -1063,3 +1063,7 @@ right connector from last child*/
 .ui-overproduction-resource .ui-fchain-item-count {
     color: #28a745;
 }
+
+.ui-required-resource.not-buildable {
+    cursor: default;
+}

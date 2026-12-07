@@ -555,6 +555,10 @@ export let texts = {
         english: "Produced above the island's consumption (t/min)",
         german: "Mehr produziert, als die Insel verbraucht (t/min)"
     },
+    clickToAddEntry: {
+        english: "Click to add an entry for",
+        german: "Klicken, um einen Eintrag hinzuzufügen für"
+    },
     addBuilding: {
         english: "Add building",
         german: "Gebäude hinzufügen"

@@ -582,6 +582,11 @@ function init(isFirstRun, configVersion) {
         if (view.selectedInstance() && view.selectedInstance().factory !== f)
             view.selectedInstance(null);
     });
+    // click on a Required Resources / Over Production tile: add an entry with 0 built
+    view.addEntryFor = (entry) => {
+        if (entry && entry.buildFactory)
+            entry.buildFactory.addInstance({ existingBuildings: 0 });
+    };
     view.removeSelectedInstance = () => {
         var inst = view.selectedInstance();
         if (!inst)
