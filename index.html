@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <!-- ?v=... makes the browser load the new file after an update instead of a cached copy -->
-    <link rel="stylesheet" href="./style.css?v=fork-2" />
+    <link rel="stylesheet" href="./style.css?v=fork-4" />
 
     <!-- jQuery library -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -25,7 +25,7 @@
     <!--<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.0/knockout-min.js"></script>-->
 
     <!-- <script src="js/params.js"></script> -->
-    <script src="./dist/calculator.bundle.js?v=fork-2"></script>
+    <script src="./dist/calculator.bundle.js?v=fork-4"></script>
 
 </head>
 <body>
@@ -148,6 +148,16 @@
                 </collapsible>
             </div>
             <!-- /required resources -->
+            <!-- over production: surplus per good in t/min -->
+            <div data-bind="visible: $root.island().overProduction().length">
+                <collapsible params="id: 'over-production', heading: $root.texts.overProductionSection.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
+                    <div class="inline-list-stretched" data-bind="with: $root.island()">
+                        <div class="ui-tier-input fleft" data-bind="template: {name: 'overproduction-tile', foreach: $data.overProduction}">
+                        </div>
+                    </div>
+                </collapsible>
+            </div>
+            <!-- /over production -->
             <!-- required workforce field -->
             <div data-bind="visible:  $root.island().workforceSectionVisible()">
                 <collapsible params="id: 'workforce', heading: $root.texts.workforce.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">

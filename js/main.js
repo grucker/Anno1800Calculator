@@ -582,6 +582,14 @@ function init(isFirstRun, configVersion) {
         if (view.selectedInstance() && view.selectedInstance().factory !== f)
             view.selectedInstance(null);
     });
+    view.removeSelectedInstance = () => {
+        var inst = view.selectedInstance();
+        if (!inst)
+            return;
+        view.selectedInstance(null);
+        inst.factory.removeInstance(inst);
+        $('#factory-config-dialog').modal('hide');
+    };
     view.settingsTarget = ko.pureComputed(() => {
         var f = view.selectedFactory();
         var inst = view.selectedInstance();

@@ -45,6 +45,7 @@ const G = {
             bakery.addInstance({ existingBuildings: 1, percentBoost: 200 });
         }, G);
         await lib.settle(page);
+        let r2;
         let r = await page.evaluate(G => {
             const bakery = T.get(G.bakery), bread = T.get(G.bread), flour = T.get(G.flour);
             return { tpmin: bakery.tpmin, supply: bread.supply(), demand: bread.demand(), shortfall: bread.shortfall(), flourDemand: flour.demand(), built: bakery.existingBuildings(), workforce: bakery.workforceDemand.amount(), perBuilding: bakery.workforceMaintenance.config.Amount };
@@ -53,6 +54,11 @@ const G = {
         check('shortfall of bread = demand - supply, negative when overbuilt', near(r.shortfall, r.demand - r.supply), JSON.stringify(r));
         check('built bakeries drive flour demand', near(r.flourDemand, 4 * r.tpmin), `flour demand ${r.flourDemand}`);
         check('type built count is the sum over instances', r.built === 3, r.built);
+        r2 = await page.evaluate(G => {
+            const entry = T.isl().overProduction().find(x => x.product === T.get(G.bread));
+            return { listed: entry ? entry.amount : null, required: T.isl().requiredResources().some(x => x.product === T.get(G.bread)) };
+        }, G);
+        check('Over Production lists the bread surplus (supply - demand)', r2.listed != null && near(r2.listed, r.supply - r.demand) && !r2.required, JSON.stringify(r2));
         check('workforce counts built buildings of all instances', near(r.workforce, 3 * r.perBuilding), JSON.stringify(r));
 
         // per-instance module on grain farms
@@ -145,6 +151,26 @@ const G = {
             return { t1, t2 };
         }, G);
         check('settings dialog acts on the clicked instance, and on the type otherwise', r.t1 && r.t2, JSON.stringify(r));
+
+        // Remove button in the settings dialog removes that entry only
+        r = await page.evaluate(G => {
+            const bakery = T.get(G.bakery);
+            const inst = bakery.addInstance({ existingBuildings: 9 });
+            view.selectedInstance(inst);
+            view.selectedFactory(bakery);
+            return { count: bakery.instances().length, built: bakery.existingBuildings() };
+        }, G);
+        await lib.settle(page);
+        const shown = await page.evaluate(() => $('#factory-config-remove-instance').css('display') !== 'none');
+        await page.evaluate(() => $('#factory-config-remove-instance').click());
+        await lib.settle(page);
+        const afterRemove = await page.evaluate(G => ({ count: T.get(G.bakery).instances().length, built: T.get(G.bakery).existingBuildings(), selected: view.selectedInstance() }), G);
+        check('settings dialog Remove button shows for an entry and removes only that entry',
+            shown && afterRemove.count === r.count - 1 && afterRemove.built === r.built - 9 && afterRemove.selected === null, JSON.stringify({ shown, r, afterRemove }));
+        await page.evaluate(G => { view.selectedFactory(T.get(G.bakery)); }, G);
+        await lib.settle(page);
+        const hidden = await page.evaluate(() => $('#factory-config-remove-instance').css('display') === 'none');
+        check('Remove button is hidden when the dialog shows the whole type', hidden);
 
         // save and reload keeps every instance with its settings
         const serializeIn = ([G, itemFactory]) => {

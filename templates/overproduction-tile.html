@@ -1,0 +1,8 @@
+<div class="ui-tier-unit ui-required-resource ui-overproduction-resource" data-toggle="modal" data-target="#factory-config-dialog" data-bind="click: () => { $root.selectedInstance(null); $root.selectedFactory($data.factory) }, attr: {title: $data.product.name() + ': ' + $root.texts.overProductionDescription.name()}">
+    <div class="ui-tier-unit-icon">
+        <img class="icon-tile" data-bind="attr: { src: $data.product.icon ? $data.product.icon : null, alt: $data.product.name }">
+    </div>
+    <div class="ui-fchain-item-count">
+        <span data-bind="text: formatNumber($data.amount, true)"></span><span class="ui-required-resource-unit"> t/min</span>
+    </div>
+</div>

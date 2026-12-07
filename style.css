@@ -1059,3 +1059,7 @@ right connector from last child*/
 .ui-fchain-picker .ui-fchain-item-icon {
     min-height: 50px;
 }
+
+.ui-overproduction-resource .ui-fchain-item-count {
+    color: #28a745;
+}

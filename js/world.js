@@ -580,9 +580,8 @@ class Island {
         if (this.session)
             this.session.addIsland(this);
 
-        // goods whose demand is not covered by built buildings and imports, in t/min
-        // ordered like the building sections, construction materials last
-        this.requiredResources = ko.pureComputed(() => {
+        // products ordered like the building sections, construction materials last
+        var orderedProducts = () => {
             var construction = this.categories[1];
             var order = this.categories.filter(c => c !== construction);
             if (construction)
@@ -599,9 +598,13 @@ class Island {
             for (var p of this.products)
                 if (!seen.has(p))
                     products.push(p);
+            return products;
+        };
 
+        // goods whose demand is not covered by built buildings and imports, in t/min
+        this.requiredResources = ko.pureComputed(() => {
             var result = [];
-            for (var p of products) {
+            for (var p of orderedProducts()) {
                 if (!p.shortfall || !p.available())
                     continue;
 
@@ -619,6 +622,27 @@ class Island {
                 }
 
                 result.push({ product: p, factory: factory, amount: amount, isImport: importAmount > amount / 2 });
+            }
+            return result;
+        });
+
+        // goods the island makes above its consumption (supply - demand), in t/min
+        this.overProduction = ko.pureComputed(() => {
+            var result = [];
+            for (var p of orderedProducts()) {
+                if (!p.shortfall || !p.available())
+                    continue;
+
+                var amount = -p.shortfall();
+                if (amount <= ACCURACY)
+                    continue;
+
+                var factory = null; // producer with the most built output
+                for (var f of p.factories)
+                    if (!factory || f.builtOutputAmount() > factory.builtOutputAmount())
+                        factory = f;
+
+                result.push({ product: p, factory: factory, amount: amount });
             }
             return result;
         });

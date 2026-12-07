@@ -520,6 +520,11 @@
                 <div class="mt-4" data-bind="component: { name: 'notes-section', params:{ $data: $data}}"></div>
             </div>
         <div class="modal-footer">
+            <!-- remove the entry whose tile opened this dialog -->
+            <btn id="factory-config-remove-instance" class="btn btn-light mr-auto" data-bind="click: () => $root.removeSelectedInstance(), visible: $root.selectedInstance() && $root.selectedInstance().factory === $data">
+                <span class="fa fa-trash"></span>
+                <span data-bind="text: $root.texts.removeInstance.name()">Remove</span>
+            </btn>
             <btn class="btn btn-light" data-bind="click: $data.applyConfigGlobally, visible: $root.islands().length > 1">
                 <span data-bind="text: $root.texts.applyGlobally.name()">Apply Globally</span>
             </btn>

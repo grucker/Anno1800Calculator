@@ -547,6 +547,14 @@ export let texts = {
         english: "Demand that built buildings and imports do not cover (t/min)",
         german: "Bedarf, den gebaute Gebäude und Importe nicht decken (t/min)"
     },
+    overProductionSection: {
+        english: "Over Production",
+        german: "Überproduktion"
+    },
+    overProductionDescription: {
+        english: "Produced above the island's consumption (t/min)",
+        german: "Mehr produziert, als die Insel verbraucht (t/min)"
+    },
     addBuilding: {
         english: "Add building",
         german: "Gebäude hinzufügen"
