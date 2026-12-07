@@ -1,0 +1,18 @@
+<!-- first node of a building section: choose a building type and add it -->
+<div class="ui-fchain-item ui-fchain-picker" data-bind="with: category.instance()">
+    <div class="ui-fchain-item-name" data-bind="text: $root.texts.addBuilding.name, visible: !$root.settings.hideNames.checked()"></div>
+
+    <div class="ui-fchain-item-icon mb-2">
+        <img class="icon-tile" data-bind="attr: { src: $data.selectedFactory() ? $data.selectedFactory().icon : null, alt: $data.selectedFactory() ? $data.selectedFactory().name() : '' }, visible: $data.selectedFactory()">
+    </div>
+
+    <div class="form-group">
+        <select class="custom-select-sm form-control" data-bind="value: $data.selectedFactory, options: $data.buildableFactories, optionsText: f => f.getRegionExtendedName()"></select>
+    </div>
+
+    <div class="bottom-button">
+        <button data-bind="click: () => $data.addSelectedFactory(), enable: !!$data.selectedFactory(), attr: {title: $root.texts.addBuilding.name}" class="btn btn-secondary btn-sm btn-light" style="width: 100%;">
+            <span class="fa fa-plus"></span>
+        </button>
+    </div>
+</div>

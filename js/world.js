@@ -1,5 +1,5 @@
 // @ts-check
-import { ALL_ISLANDS, setDefaultFixedFactories, NamedElement, Option } from './util.js'
+import { ACCURACY, ALL_ISLANDS, setDefaultFixedFactories, NamedElement, Option } from './util.js'
 import { texts } from './i18n.js'
 
 import { CommuterWorkforce, Workforce, ResidenceBuilding, PopulationLevel } from './population.js'
@@ -149,7 +149,7 @@ class Island {
         });
 
         // procedures to persist inputs
-        var persistBool, persistInt, persistFloat, persistString;
+        var persistBool, persistInt, persistFloat, persistString, persistInstances, watchInstances;
 
         if (localStorage) {
             persistBool = (obj, attributeName, storageName) => {
@@ -214,8 +214,36 @@ class Island {
                 }
             }
 
+            // built instances of a factory type, saved as one JSON list per type
+            // saves from v11.1 and older only have one count and one productivity per type
+            persistInstances = (f) => {
+                let id = `${f.guid}.instances`;
+                let saved = localStorage.getItem(id);
+                if (saved != null) {
+                    f.loadInstances(typeof saved === "string" ? JSON.parse(saved) : saved);
+                    f.instancesLoadedFromSave = true;
+                } else {
+                    let existing = parseInt(localStorage.getItem(`${f.guid}.existingBuildings`)) || 0;
+                    let boost = localStorage.getItem(`${f.guid}.percentBoost`);
+                    boost = boost != null ? parseInt(boost) : 100;
+                    let workforce = localStorage.getItem(`${f.guid}.workforce.percentBoost`);
+                    workforce = workforce != null ? parseInt(workforce) : 100;
+                    if (existing > 0 || boost !== 100 || workforce !== 100)
+                        f.loadInstances([{ existingBuildings: existing, percentBoost: boost, workforcePercentBoost: workforce }]);
+                    else
+                        f.loadInstances([]);
+                }
+            }
+
+            // save on every change, set up after items exist because instances save their items
+            watchInstances = (f) => {
+                let id = `${f.guid}.instances`;
+                let serialized = ko.pureComputed(() => JSON.stringify(f.serializeInstances()));
+                serialized.subscribe(val => localStorage.setItem(id, val));
+            }
+
         } else {
-            persistBool = persistFloat = persistInt = persistString = () => { };
+            persistBool = persistFloat = persistInt = persistString = persistInstances = watchInstances = () => { };
         }
 
         // objects
@@ -314,7 +342,7 @@ class Island {
             persistBool(f, "fertilizerModuleChecked", `${f.guid}.fertilizerModule.checked`);
             persistBool(f, "palaceBuffChecked", `${f.guid}.palaceBuff.checked`);
             persistBool(f, "setBuffChecked", `${f.guid}.setBuff.checked`);
-            persistInt(f, "percentBoost");
+            persistInstances(f);
             persistBool(f.extraGoodProductionList, "checked", `${f.guid}.extraGoodProductionList.checked`);
         }
 
@@ -375,11 +403,14 @@ class Island {
                 for (var equip of i.equipments) {
                     let id = `${equip.factory.guid}[${i.guid}].checked`;
 
-                    if (oldChecked)
-                        equip.checked(true);
+                    // saves from v11.1: one setting per factory type; instances saved since then carry their own items
+                    if (!equip.factory.instancesLoadedFromSave) {
+                        if (oldChecked)
+                            equip.checked(true);
 
-                    if (localStorage.getItem(id) != null)
-                        equip.checked(parseInt(localStorage.getItem(id)));
+                        if (localStorage.getItem(id) != null)
+                            equip.checked(parseInt(localStorage.getItem(id)));
+                    }
 
                     equip.checked.subscribe(val => localStorage.setItem(id, val ? 1 : 0));
                 }
@@ -392,6 +423,9 @@ class Island {
         view.settings.language.subscribe(() => {
             this.extraGoodItems.sort((a, b) => a.name().localeCompare(b.name()));
         });
+
+        for (let f of this.factories)
+            watchInstances(f);
 
         // must be set after items so that extraDemand is correctly handled
         this.consumers.forEach(f => {
@@ -473,6 +507,22 @@ class Island {
             let c = new ProductCategory(category, assetsMap);
             assetsMap.set(c.guid, c);
             this.categories.push(c);
+
+            // picker at the start of each building section
+            let factories = [];
+            for (let p of c.products)
+                for (let f of p.factories)
+                    if (factories.indexOf(f) === -1 && f.canBeBuiltOnIsland)
+                        factories.push(f);
+            c.buildableFactories = ko.pureComputed(() => factories
+                .filter(f => f.available())
+                .sort((a, b) => a.name().localeCompare(b.name())));
+            c.selectedFactory = ko.observable(null);
+            c.addSelectedFactory = () => {
+                let f = c.selectedFactory();
+                if (f)
+                    f.addInstance({});
+            };
         }
 
 
@@ -497,14 +547,16 @@ class Island {
         }
 
         for (let f of this.consumers) {
-            persistInt(f, "existingBuildings");
+            if (!(f instanceof Factory))
+                persistInt(f, "existingBuildings"); // factories save their instances instead
             persistString(f, "notes");
-            if (f.workforceDemand)
+            if (f.workforceDemand && !(f instanceof Factory)) // factories save workforce % per instance
                 persistInt(f.workforceDemand, "percentBoost", `${f.guid}.workforce.percentBoost`);
         }
 
 
-        this.workforce = this.workforce.filter(w => w.demands().length);
+        // factories create their workforce demand per built instance, so keep every workforce a factory can use
+        this.workforce = this.workforce.filter(w => w.demands().length || this.factories.some(f => f.workforceMaintenance && f.workforceMaintenance.workforce === w));
 
         this.assetsMap = assetsMap;
         this.products = products;
@@ -516,13 +568,10 @@ class Island {
             return [...this.populationLevels].sort(comp).slice(0, 2).filter(l => l.residents());
         });
 
+        // the five building types with the most built buildings
         this.top5Factories = ko.computed(() => {
-            var useBuildings = view.settings.missingBuildingsHighlight.checked();
-            var comp = useBuildings
-                ? (a, b) => b.existingBuildings() - a.existingBuildings()
-                : (a, b) => b.buildings() - a.buildings();
-
-            return [...this.factories].sort(comp).slice(0, 5).filter(f => useBuildings ? f.existingBuildings() : f.buildings());
+            var comp = (a, b) => b.existingBuildings() - a.existingBuildings();
+            return [...this.factories].sort(comp).slice(0, 5).filter(f => f.existingBuildings());
         });
 
         if (params.tradeContracts && (!this.region || this.region.guid == 5000000))
@@ -530,6 +579,133 @@ class Island {
 
         if (this.session)
             this.session.addIsland(this);
+
+        // products ordered like the building sections, construction materials last
+        var orderedProducts = () => {
+            var construction = this.categories[1];
+            var order = this.categories.filter(c => c !== construction);
+            if (construction)
+                order.push(construction);
+
+            var seen = new Set();
+            var products = [];
+            for (var c of order)
+                for (var p of c.products)
+                    if (!seen.has(p)) {
+                        seen.add(p);
+                        products.push(p);
+                    }
+            for (var p of this.products)
+                if (!seen.has(p))
+                    products.push(p);
+            return products;
+        };
+
+        // building a click on a Required Resources / Over Production tile adds:
+        // the preferred producer if it can be built here, else any producer that can
+        var buildableProducer = (p, preferred) => {
+            var ok = f => f && f.canBeBuiltOnIsland && f.available();
+            if (ok(preferred))
+                return preferred;
+            return p.factories.find(ok) || null;
+        };
+
+        // All Islands view: each good's shortfall summed over every island. An island's demand includes
+        // its exports (trade routes, docklands contracts) and its supply includes its imports,
+        // so goods moved between islands cancel out and only trade with outside parties remains.
+        this.combinedShortfall = ko.pureComputed(() => {
+            var sums = new Map();
+            for (var isl of view.islands()) {
+                if (isl.isAllIslands())
+                    continue;
+                for (var p of isl.products)
+                    if (p.shortfall && p.available())
+                        sums.set(p.guid, (sums.get(p.guid) || 0) + p.shortfall());
+            }
+            return sums;
+        });
+        // All Islands view: houses and residents per population tier, summed over every island
+        this.combinedResidents = ko.pureComputed(() => {
+            var result = [];
+            for (var level of this.populationLevels) {
+                var houses = 0, residents = 0;
+                for (var isl of view.islands()) {
+                    if (isl.isAllIslands())
+                        continue;
+                    var l = isl.assetsMap.get(level.guid);
+                    if (!l)
+                        continue;
+                    houses += l.existingBuildings();
+                    residents += l.residents();
+                }
+                if (houses > 0 || residents > 0)
+                    result.push({ level: level, houses: houses, residents: residents });
+            }
+            return result;
+        });
+
+        var combinedList = (sign) => {
+            var sums = this.combinedShortfall();
+            var result = [];
+            for (var p of orderedProducts()) {
+                var amount = sign * (sums.get(p.guid) || 0);
+                if (amount > ACCURACY)
+                    result.push({ product: p, factory: null, buildFactory: null, amount: amount, isImport: false });
+            }
+            return result;
+        };
+
+        // goods whose demand is not covered by built buildings and imports, in t/min
+        this.requiredResources = ko.pureComputed(() => {
+            if (this.isAllIslands())
+                return combinedList(1);
+
+            var result = [];
+            for (var p of orderedProducts()) {
+                if (!p.shortfall || !p.available())
+                    continue;
+
+                var amount = p.shortfall();
+                if (amount <= ACCURACY)
+                    continue;
+
+                var importAmount = 0;
+                var factory = null; // producer that takes the largest share of the shortfall
+                for (var f of p.factories) {
+                    if (!f.canBeBuiltOnIsland)
+                        importAmount += f.shortfallOutputAmount();
+                    if (!factory || f.shortfallOutputAmount() > factory.shortfallOutputAmount())
+                        factory = f;
+                }
+
+                result.push({ product: p, factory: factory, buildFactory: buildableProducer(p, factory), amount: amount, isImport: importAmount > amount / 2 });
+            }
+            return result;
+        });
+
+        // goods the island makes above its consumption (supply - demand), in t/min
+        this.overProduction = ko.pureComputed(() => {
+            if (this.isAllIslands())
+                return combinedList(-1);
+
+            var result = [];
+            for (var p of orderedProducts()) {
+                if (!p.shortfall || !p.available())
+                    continue;
+
+                var amount = -p.shortfall();
+                if (amount <= ACCURACY)
+                    continue;
+
+                var factory = null; // producer with the most built output
+                for (var f of p.factories)
+                    if (!factory || f.builtOutputAmount() > factory.builtOutputAmount())
+                        factory = f;
+
+                result.push({ product: p, factory: factory, buildFactory: buildableProducer(p, factory), amount: amount });
+            }
+            return result;
+        });
 
         this.workforceSectionVisible = ko.pureComputed(() => {
             for (var w of this.commuterPier.checked() ? this.session.workforce : this.workforce)
@@ -604,6 +780,7 @@ class Island {
                     a.setBuffChecked(false);
                 a.percentBoost(100);
                 a.extraGoodProductionList.checked(true);
+                a.loadInstances([]); // removes all instances and their workforce
             }
             if (a instanceof ResidenceBuilding) {
                 a.existingBuildings(0);

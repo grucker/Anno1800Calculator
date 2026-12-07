@@ -22,6 +22,49 @@ export class Product extends NamedElement {
             //this.lockDLCIfSet(this.amount); // if routes sum up to exactly zero, usage might still end up at 0.
         }
 
+        // demand of all consumers, trade routes and contracts, t/min
+        this.demand = ko.pureComputed(() => {
+            var sum = 0;
+            for (var f of this.factories)
+                sum += f.totalDemands();
+            return sum;
+        });
+
+        // extra goods are registered with every producer of the good, so count them once
+        this.extraGoodsSupply = ko.pureComputed(() => {
+            var max = 0;
+            for (var f of this.factories)
+                max = Math.max(max, f.extraGoodProductionAmount());
+            return max;
+        });
+
+        // imports by trade routes and contracts, plus extra goods
+        this.externalSupply = ko.pureComputed(() => {
+            var sum = this.extraGoodsSupply();
+            for (var f of this.factories) {
+                sum += f.tradeList.outputAmount();
+                if (f.contractList)
+                    sum += f.contractList.outputAmount();
+            }
+            return sum;
+        });
+
+        // output of every built instance of every producer
+        this.builtSupply = ko.pureComputed(() => {
+            var sum = 0;
+            for (var f of this.factories)
+                sum += f.builtOutputAmount();
+            return sum;
+        });
+
+        this.supply = ko.pureComputed(() => this.builtSupply() + this.externalSupply());
+
+        // positive: required resource, negative: overproduction
+        this.shortfall = ko.pureComputed(() => {
+            var gap = this.demand() - this.supply();
+            return Math.abs(gap) < EPSILON ? 0 : gap;
+        });
+
         this.visible = ko.pureComputed(() => this.available());
     }
 }
@@ -203,6 +246,25 @@ class EquippedItem extends Option {
     constructor(config, assetsMap) {
         super(config);
 
+        // items are equipped per instance of the factory type: "checked" reads "all instances have it",
+        // writing applies to all instances and becomes the default for new ones
+        var factory = this.factory;
+        this.defaultChecked = this.checked;
+        if (factory.instances) {
+            this.checked = ko.pureComputed({
+                read: () => {
+                    var insts = factory.instances();
+                    return insts.length ? insts.every(i => i.itemChecked(this)()) : this.defaultChecked();
+                },
+                write: val => {
+                    val = !!val;
+                    this.defaultChecked(val);
+                    for (var i of factory.instances())
+                        i.itemChecked(this)(val);
+                }
+            });
+        }
+
         this.lockDLCIfSet(this.checked);
 
         this.replacements = config.item.replacements;
@@ -250,7 +312,14 @@ class ExtraGoodProduction {
         this.additionalOutputCycle = config.AdditionalOutputCycle;
         this.Amount = config.Amount;
 
-        this.amount = ko.computed(() => !!this.item.checked() * config.Amount * (this.factory.clipped && this.factory.clipped() ? 2 : 1) * this.factory.inputAmount() / this.additionalOutputCycle);
+        // extra goods of every built instance that has the item equipped
+        this.amount = ko.computed(() => {
+            var input = 0;
+            for (var inst of this.factory.instances())
+                if (inst.itemChecked(this.item)())
+                    input += inst.inputAmount();
+            return config.Amount * (this.factory.clipped && this.factory.clipped() ? 2 : 1) * input / this.additionalOutputCycle;
+        });
 
         for (var f of this.product.factories) {
             f.extraGoodProductionList.entries.push(this);

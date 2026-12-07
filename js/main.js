@@ -4,7 +4,7 @@ import { languageCodes, texts as locaTexts, options, serverOptions } from './i18
 
 import { PopulationLevel, ResidenceBuilding } from './population.js'
 import { NewspaperNeedConsumption, NewspaperNeedConsumptionEntry } from './consumption.js'
-import { Consumer } from './factories.js'
+import { Consumer, Factory } from './factories.js'
 import { NPCTrader, ContractUpgradeManager, TradeManager, ContractCreatorFactory } from './trade.js'
 import { Region, Session, IslandManager } from './world.js'
 import { DarkMode, ViewMode, Template, ProductionChainView, ResidenceEffectView, CollapsibleStates } from './views.js'
@@ -314,6 +314,60 @@ class PopulationReader {
                     }
 
 
+                } else if (asset instanceof Factory) {
+                    // the game reports one count and one productivity per building type:
+                    // they go to one "imported" instance per type, hand-made instances stay as they are
+                    var importedCount = parseInt(json[key].existingBuildings) || 0;
+                    var inst = asset.importedInstance(importedCount > 0);
+                    if (!inst)
+                        continue;
+
+                    if (view.settings.factoryExistingBuildings.checked())
+                        inst.existingBuildings(importedCount);
+
+                    if (view.settings.factoryPercentBoost.checked()) {
+                        if (view.settings.optimalProductivity.checked()) {
+                            if (inst.existingBuildings() && json[key].limit) {
+                                // the limit covers all of the type's buildings: subtract what other instances make
+                                var limit = Math.max(0, json[key].limit - asset.extraGoodProductionList.amount());
+                                for (var other of asset.instances())
+                                    if (other !== inst)
+                                        limit -= other.outputAmount();
+
+                                if (asset.getOutputs().length && asset.getOutputs()[0].product.producers.length > 1) {
+                                    // in all islands view, multiple factories can be produce one good
+                                    // the server stored the same values for all of these factories
+                                    // we consider them together and sum their imported buildings
+                                    var factories = [];
+                                    var countBuildings = 0;
+
+                                    for (var guid of asset.getOutputs()[0].product.producers) {
+                                        var factory = island.assetsMap.get(guid);
+                                        var fi = factory && factory.importedInstance ? factory.importedInstance(false) : null;
+                                        if (fi && fi.existingBuildings() && json[guid]) {
+                                            factories.push(fi);
+                                            countBuildings += fi.existingBuildings() * fi.extraGoodFactor() * factory.tpmin;
+                                        }
+                                    }
+
+                                    var percentBoost = 100 * limit / countBuildings;
+                                    if (countBuildings == 0 || percentBoost < 50 || percentBoost >= 1000)
+                                        continue;
+
+                                    for (var fi of factories)
+                                        fi.percentBoost(percentBoost);
+                                }
+                                else {
+                                    var percentBoost = 100 * limit / inst.existingBuildings() / asset.tpmin / inst.extraGoodFactor();
+                                    if (percentBoost >= 50 && percentBoost < 1000)
+                                        inst.percentBoost(percentBoost);
+                                }
+                            }
+                        }
+                        else if (json[key].percentBoost)
+                            inst.percentBoost(parseInt(json[key].percentBoost));
+                    }
+
                 } else if (asset instanceof Consumer) {
                     if (json[key].existingBuildings && view.settings.factoryExistingBuildings.checked())
                         asset.existingBuildings(parseInt(json[key].existingBuildings));
@@ -522,6 +576,30 @@ function init(isFirstRun, configVersion) {
     // set up modal dialogs
     view.collapsibleStates = new CollapsibleStates();
     view.selectedFactory = ko.observable(view.island().factories[0]);
+    // instance whose tile opened the settings dialog; null means the whole building type
+    view.selectedInstance = ko.observable(null);
+    view.selectedFactory.subscribe(f => {
+        if (view.selectedInstance() && view.selectedInstance().factory !== f)
+            view.selectedInstance(null);
+    });
+    // click on a Required Resources / Over Production tile: add an entry with 0 built
+    view.addEntryFor = (entry) => {
+        if (entry && entry.buildFactory)
+            entry.buildFactory.addInstance({ existingBuildings: 0 });
+    };
+    view.removeSelectedInstance = () => {
+        var inst = view.selectedInstance();
+        if (!inst)
+            return;
+        view.selectedInstance(null);
+        inst.factory.removeInstance(inst);
+        $('#factory-config-dialog').modal('hide');
+    };
+    view.settingsTarget = ko.pureComputed(() => {
+        var f = view.selectedFactory();
+        var inst = view.selectedInstance();
+        return inst && inst.factory === f ? inst : f;
+    });
     view.selectedPopulationLevel = ko.observable(view.island().populationLevels[0]);
     view.productionChain = new ProductionChainView(view.selectedFactory);
     view.selectedMultiFactoryProducts = ko.observable(view.island().multiFactoryProducts);

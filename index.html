@@ -10,7 +10,8 @@
     <!-- Latest compiled and minified CSS -->
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="./style.css" />
+    <!-- ?v=... makes the browser load the new file after an update instead of a cached copy -->
+    <link rel="stylesheet" href="./style.css?v=fork-7" />
 
     <!-- jQuery library -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -24,7 +25,7 @@
     <!--<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.0/knockout-min.js"></script>-->
 
     <!-- <script src="js/params.js"></script> -->
-    <script src="./dist/calculator.bundle.js"></script>
+    <script src="./dist/calculator.bundle.js?v=fork-7"></script>
 
 </head>
 <body>
@@ -130,13 +131,56 @@
                         <!-- <div class="ui-tier-icon">
                             <img src="/img/icons/gui_icon_map_0-17-10.png" alt="Old World" width="46" height="46">
                         </div> -->
+                        <!-- ko ifnot: $root.island().isAllIslands() -->
                         <div data-bind="template: {name: 'population-tile', foreach: $root.template.populationLevels}">
                         </div>
+                        <!-- /ko -->
+                        <!-- All Islands: read-only houses and residents per tier, summed over all islands -->
+                        <!-- ko if: $root.island().isAllIslands() -->
+                        <div data-bind="foreach: $root.island().combinedResidents()">
+                            <div class="ui-tier-unit ui-combined-residents">
+                                <div class="ui-tier-unit-icon mb-1">
+                                    <img class="icon-tile" data-bind="attr: { src: $data.level.icon ? $data.level.icon : null, alt: $data.level.name }">
+                                </div>
+                                <div class="ui-tier-unit-name" data-bind="visible: !$root.settings.hideNames.checked(), text: $data.level.name"></div>
+                                <div class="ui-combined-residents-row" data-bind="attr: {title: $root.texts.residences.name}">
+                                    <img class="icon-sm icon-light" src="./icons/icon_house_white.png" />
+                                    <span data-bind="text: formatNumber($data.houses)"></span>
+                                </div>
+                                <div class="ui-combined-residents-row" data-bind="attr: {title: $root.texts.residents.name}">
+                                    <img class="icon-sm icon-light" src="./icons/icon_resource_population.png" />
+                                    <span data-bind="text: formatNumber($data.residents)"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-muted small" data-bind="visible: !$root.island().combinedResidents().length, text: $root.texts.allIslandsNoResidents.name"></div>
+                        <!-- /ko -->
                     </div>
-                    <btn class="btn btn-light float-right align-middle" data-bind="click: () => $root.island().reset(), text: $root.texts.reset.name()">Reset</btn>
+                    <btn class="btn btn-light float-right align-middle" data-bind="visible: !$root.island().isAllIslands(), click: () => $root.island().reset(), text: $root.texts.reset.name()">Reset</btn>
                 </div>
             </fieldset>
             <!-- /population input field -->
+            <!-- required resources: shortfall per good in t/min -->
+            <div data-bind="visible: $root.island().requiredResources().length">
+                <collapsible params="id: 'required-resources', heading: $root.texts.requiredResources.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
+                    <div class="text-muted small mb-2" data-bind="visible: $root.island().isAllIslands(), text: $root.texts.allIslandsTotals.name"></div>
+                    <div class="inline-list-stretched" data-bind="with: $root.island()">
+                        <div class="ui-tier-input fleft" data-bind="template: {name: 'required-tile', foreach: $data.requiredResources}">
+                        </div>
+                    </div>
+                </collapsible>
+            </div>
+            <!-- /required resources -->
+            <!-- over production: surplus per good in t/min -->
+            <div data-bind="visible: $root.island().overProduction().length">
+                <collapsible params="id: 'over-production', heading: $root.texts.overProductionSection.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
+                    <div class="inline-list-stretched" data-bind="with: $root.island()">
+                        <div class="ui-tier-input fleft" data-bind="template: {name: 'overproduction-tile', foreach: $data.overProduction}">
+                        </div>
+                    </div>
+                </collapsible>
+            </div>
+            <!-- /over production -->
             <!-- required workforce field -->
             <div data-bind="visible:  $root.island().workforceSectionVisible()">
                 <collapsible params="id: 'workforce', heading: $root.texts.workforce.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
@@ -163,7 +207,8 @@
 
             <!-- /required workforce field -->
             <!-- public buildings -->
-            <div data-bind="visible:  $root.island().publicBuildingsSectionVisible()">
+            <!-- the All Islands view only shows totals, no building sections -->
+            <div data-bind="visible: !$root.island().isAllIslands() && $root.island().publicBuildingsSectionVisible()">
                 <collapsible params="id: 'category-public-buildings', heading: $root.texts.publicBuildings.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
 
                     <div data-bind="foreach: $root.template.powerPlants.concat($root.template.publicServices)">
@@ -287,15 +332,21 @@
 
             <!-- /public buildings -->
             <!-- required factories by category -->
+            <!-- ko ifnot: $root.island().isAllIslands() -->
             <div data-bind="foreach: { data: $root.template.categories, as: 'category'}">
                 <collapsible params="id: 'category-' + guid, heading: name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
-                    <div data-bind="foreach: $data.products">
-                        <div data-bind="foreach: $data.factories">
-                            <div data-bind="template: 'factory-tile'"></div>
+                    <!-- picker and entry tiles in one row with even gaps -->
+                    <div class="ui-fchain-section">
+                        <div class="ui-fchain-contents" data-bind="template: 'factory-picker'"></div>
+                        <div class="ui-fchain-contents" data-bind="foreach: $data.products">
+                            <div class="ui-fchain-contents" data-bind="foreach: $data.factories">
+                                <div class="ui-fchain-contents" data-bind="template: 'factory-tile'"></div>
+                            </div>
                         </div>
                     </div>
                 </collapsible>
             </div>
+            <!-- /ko -->
             <!-- /required factories by category -->
         </div>
     </div>

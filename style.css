@@ -948,3 +948,141 @@ right connector from last child*/
     text-align: center;
     word-wrap: break-word;
 }
+
+/* required resources row */
+.ui-required-resource {
+    margin-bottom: 0.5rem;
+    cursor: pointer;
+}
+
+.ui-required-resource .ui-tier-unit-icon {
+    position: relative;
+}
+
+.ui-required-resource .icon-tile {
+    width: 40px;
+    height: 40px;
+}
+
+.ui-required-resource-import {
+    position: absolute;
+    right: -6px;
+    bottom: -4px;
+    background: #6c757d;
+    border-radius: 50%;
+    padding: 2px;
+}
+
+.ui-required-resource.is-import .ui-fchain-item-count {
+    font-style: italic;
+}
+
+.ui-required-resource-unit {
+    font-size: 0.7rem;
+}
+
+.ui-fchain-item-overproduction {
+    color: #28a745;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+/* building section: one tile per instance, picker first */
+.ui-fchain-item-tl-button div {
+    position: absolute;
+    margin-top: -10px;
+    margin-left: -10px;
+}
+
+.ui-fchain-item-tl-button .btn {
+    padding: 0 0.3rem;
+    opacity: 0.5;
+}
+
+.ui-fchain-item-tl-button .btn:hover {
+    opacity: 1;
+}
+
+/* a building section: picker and entry tiles share one row, same height, even gaps */
+.ui-fchain-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.ui-fchain-contents {
+    display: contents;
+}
+
+.ui-fchain-section .ui-fchain-item {
+    float: none;
+    margin: 0;
+    min-height: 13rem;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+/* inputs at the top, output pinned to the bottom of every tile */
+.ui-fchain-instance .ui-fchain-item-attribute-group {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: auto;
+    margin: 0;
+}
+
+.ui-fchain-instance .ui-fchain-item-amount {
+    margin-bottom: 0;
+}
+
+.ui-fchain-instance .ui-fchain-item-module {
+    margin: 0.25rem 0;
+}
+
+.ui-fchain-picker {
+    justify-content: space-between;
+    border-style: dashed;
+}
+
+.ui-fchain-picker .form-group {
+    margin-bottom: 0.5rem;
+}
+
+.ui-fchain-picker select {
+    width: 100%;
+}
+
+.ui-fchain-picker .ui-fchain-item-icon {
+    min-height: 50px;
+}
+
+.ui-overproduction-resource .ui-fchain-item-count {
+    color: #28a745;
+}
+
+.ui-required-resource.not-buildable {
+    cursor: default;
+}
+
+/* All Islands: read-only resident totals */
+.ui-combined-residents {
+    min-width: 7rem;
+    margin-bottom: 0.5rem;
+}
+
+.ui-combined-residents-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: bold;
+}
+
+.ui-combined-residents-row .icon-sm {
+    background: #6c757d;
+    border-radius: 3px;
+    padding: 2px;
+}

@@ -539,6 +539,50 @@ export let texts = {
         english: "Overproduction",
         german: "Überproduktion"
     },
+    requiredResources: {
+        english: "Required Resources",
+        german: "Benötigte Rohstoffe"
+    },
+    requiredResourcesDescription: {
+        english: "Demand that built buildings and imports do not cover (t/min)",
+        german: "Bedarf, den gebaute Gebäude und Importe nicht decken (t/min)"
+    },
+    overProductionSection: {
+        english: "Over Production",
+        german: "Überproduktion"
+    },
+    overProductionDescription: {
+        english: "Produced above the island's consumption (t/min)",
+        german: "Mehr produziert, als die Insel verbraucht (t/min)"
+    },
+    allIslandsTotals: {
+        english: "Totals over all islands, including trade routes and docklands. Goods traded between your islands cancel out.",
+        german: "Summen über alle Inseln, inklusive Handelsrouten und Docklands. Zwischen deinen Inseln gehandelte Waren heben sich auf."
+    },
+    allIslandsNoResidents: {
+        english: "No residents on any island yet",
+        german: "Noch keine Einwohner auf irgendeiner Insel"
+    },
+    clickToAddEntry: {
+        english: "Click to add an entry for",
+        german: "Klicken, um einen Eintrag hinzuzufügen für"
+    },
+    addBuilding: {
+        english: "Add building",
+        german: "Gebäude hinzufügen"
+    },
+    importedInstance: {
+        english: "Built count and productivity come from the game (UXEnhancer)",
+        german: "Anzahl und Produktivität kommen aus dem Spiel (UXEnhancer)"
+    },
+    removeInstance: {
+        english: "Remove",
+        german: "Entfernen"
+    },
+    importFromOtherRegion: {
+        english: "Import from another region",
+        german: "Import aus einer anderen Region"
+    },
     importDeficit: {
         english: "Import deficit",
         german: "Defizit importieren"
@@ -1143,29 +1187,6 @@ export let options = {
             "english": "Hide the input fields for producivity",
             "german": "Verberge das Eingabefelder für Produktivität",
             "korean": "생산성 입력 필드 숨기기"
-        }
-    },
-    "showAllConstructableFactories": {
-        "name": "Show all factories constructable in the region",
-        "locaText": {
-            "english": "Show all factories constructable in the region",
-            "german": "Zeige alle Fabriken, die in der Region errichtet werden können"
-        }
-    },
-    "missingBuildingsHighlight": {
-        "name": "Highlight missing buildings",
-        "locaText": {
-            chinese: "高亮缺失的建筑",
-            "english": "Highlight missing buildings",
-            "german": "Fehlende Gebäude hervorheben",
-            "korean": "부족한 건물 강조"
-        }
-    },
-    "utilizeExistingFactories": {
-        "name": "Fully utilize existing factories",
-        "locaText": {
-            "english": "Fully utilize existing factories even when output is not needed",
-            "german": "Vorhandene Fabriken voll auslasten selbst wenn die produzierte Menge nicht benötigt wird"
         }
     },
     "needUnlockConditions": {
