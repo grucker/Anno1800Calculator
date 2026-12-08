@@ -105,6 +105,22 @@ const G = {
         check('flour is shaded one level down, grain two levels down',
             r2.depth.flour === 1 && (r2.depth.grain === null || r2.depth.grain === 2) && /chain-depth-1/.test(r2.depth.flourTile), JSON.stringify(r2.depth));
         check('goods residents need directly are not shaded', r2.depth.needDepths.every(d => d === 0), JSON.stringify(r2.depth));
+        // exporting some flour to another island must not hide that bakeries use it
+        await page.evaluate(G => {
+            view.islandManager.create('Export target', view.assetsMap.get(180023));
+            const other = view.islands().find(i => i.name() === 'Export target');
+            const list = T.get(G.flour).factories.find(f => f.canBeBuiltOnIsland).tradeList;
+            list.selectedIsland(other); list.export(true); list.newAmount(0.2); list.create();
+        }, G);
+        await lib.settle(page);
+        r2.exportDepth = await page.evaluate(G => {
+            const e = T.isl().requiredResources().find(x => x.product === T.get(G.flour));
+            const f = T.get(G.flour).factories.find(f => f.canBeBuiltOnIsland);
+            const out = { depth: e ? e.depth : null, exported: f.tradeList.inputAmount() };
+            for (const r of f.tradeList.routes().slice()) view.tradeManager.remove(r);
+            return out;
+        }, G);
+        check('a good exported by trade route and used by buildings is still shaded', r2.exportDepth.depth === 1 && r2.exportDepth.exported > 0.1, JSON.stringify(r2.exportDepth));
 
         // per-instance module on grain farms
         r = await page.evaluate(G => {
