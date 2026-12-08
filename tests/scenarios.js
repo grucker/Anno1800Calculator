@@ -122,6 +122,35 @@ const G = {
         }, G);
         check('a good exported by trade route and used by buildings is still shaded', r2.exportDepth.depth === 1 && r2.exportDepth.exported > 0.1, JSON.stringify(r2.exportDepth));
 
+        // items: no entry -> default inputs; an entry with an item -> the Required list follows that entry
+        r2.items = await page.evaluate(async () => {
+            const isl = T.isl();
+            const settle = () => new Promise(r => setTimeout(r, 300));
+            const STEEL = 1010219, IRON = 1010227, SEWING_FACTORY = 1010284;
+            isl.populationLevels.find(l => l.guid === 15000002).residence.existingBuildings(20); // artisans need sewing machines
+            const f = T.get(SEWING_FACTORY);
+            const dario = f.items.find(e => e.item.guid === 191424);
+            const inputs = () => { const m = f.getInputAmounts(); return { steel: m.get(STEEL) || 0, iron: m.get(IRON) || 0 }; };
+            await settle();
+            const out = { none: inputs() };
+            dario.defaultChecked(true);
+            await settle();
+            out.typeDefaultNoEntry = inputs();
+            dario.defaultChecked(false);
+            const inst = f.addInstance({ existingBuildings: 0 });
+            inst.itemChecked(dario)(true);
+            await settle();
+            out.entryWithItem = inputs();
+            f.removeInstance(inst);
+            isl.populationLevels.find(l => l.guid === 15000002).residence.existingBuildings(0);
+            await settle();
+            return out;
+        });
+        check('no sewing machine entry: Required uses default inputs (steel), even with the type-level item ticked',
+            r2.items.none.steel > 0.1 && r2.items.none.iron === 0 && r2.items.typeDefaultNoEntry.steel > 0.1 && r2.items.typeDefaultNoEntry.iron === 0, JSON.stringify(r2.items));
+        check('a 0-built entry with Dario: Required follows its items (iron ore instead of steel)',
+            r2.items.entryWithItem.steel === 0 && r2.items.entryWithItem.iron > 0.1, JSON.stringify(r2.items));
+
         // per-instance module on grain farms
         r = await page.evaluate(G => {
             const farm = T.get(G.grainFarm);
