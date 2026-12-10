@@ -7,8 +7,12 @@
 
             </div>
             <div class="modal-body">
-                <table class="table table-striped table-sm" data-bind="if: $root.tradeManager.npcRoutes().length">
-                    <tbody class="mb-3" data-bind="foreach: $root.tradeManager.npcRoutes">
+                <div class="form-inline mb-3">
+                    <label class="mr-2" for="trade-routes-filter-select" data-bind="text: $root.texts.tradeRoutesFilter.name">Show</label>
+                    <select id="trade-routes-filter-select" class="custom-select custom-select-sm" data-bind="options: $root.tradeManager.filterOptions, optionsText: 'name', optionsValue: 'value', value: $root.tradeManager.filter"></select>
+                </div>
+                <table class="table table-striped table-sm" data-bind="if: $root.tradeManager.filteredNpcRoutes().length">
+                    <tbody class="mb-3" data-bind="foreach: $root.tradeManager.filteredNpcRoutes">
                         <tr>
                             <td>
                                 <img class="icon-sm" src="../icons/icon_marketplace_2d_light.png" data-bind="attr: {src: $data.trader.icon, alt: $data.trader.name}" />
@@ -40,7 +44,7 @@
                 </table>
 
                 <table class="table table-striped table-sm">
-                    <tbody data-bind="foreach: $root.tradeManager.routes">
+                    <tbody data-bind="foreach: $root.tradeManager.filteredRoutes">
                         <tr>
                             <td>
                                 <span data-bind="if: $data.from.session">

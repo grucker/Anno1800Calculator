@@ -181,6 +181,55 @@ export class TradeManager {
         this.npcRoutes = ko.observableArray();
         this.routes = ko.observableArray();
 
+        // Filter for the trade routes dialog: "all", "island" (the open island,
+        // as sender or receiver) or the guid of a region (either end in it).
+        this.filterKey = "tradeRoutesFilter";
+        var storedFilter = localStorage ? localStorage.getItem(this.filterKey) : null;
+        this.filter = ko.observable(storedFilter || "all");
+        this.filter.subscribe(f => { if (localStorage) localStorage.setItem(this.filterKey, f); });
+
+        this.filterOptions = ko.pureComputed(() => {
+            var island = view.island();
+            var options = [
+                { value: "all", name: view.texts.all.name() },
+                { value: "island", name: view.texts.currentIsland.name() + ": " + island.name() }
+            ];
+            for (var r of view.regions)
+                options.push({ value: String(r.guid), name: r.name() });
+            return options;
+        });
+
+        var regionOf = isl => isl && isl.region ? isl.region : null;
+        var routeFilter = () => {
+            var f = this.filter();
+            if (f === "island") {
+                var island = view.island();
+                if (island.isAllIslands()) {
+                    // summary pages: per-region pages filter by their region, All Islands shows everything
+                    var reg = regionOf(island);
+                    return reg ? (a, b) => regionOf(a) === reg || regionOf(b) === reg : () => true;
+                }
+                return (a, b) => a === island || b === island;
+            }
+            if (f !== "all") {
+                var region = view.regions.find(r => String(r.guid) === f);
+                if (region)
+                    return (a, b) => regionOf(a) === region || regionOf(b) === region;
+            }
+            return () => true;
+        };
+
+        this.filteredRoutes = ko.pureComputed(() => {
+            var match = routeFilter();
+            return this.routes().filter(r => match(r.from, r.to));
+        });
+
+        this.filteredNpcRoutes = ko.pureComputed(() => {
+            var match = routeFilter();
+            // NPC traders have no island; only the receiving island counts
+            return this.npcRoutes().filter(r => match(r.to, r.to));
+        });
+
         view.selectedFactory.subscribe(f => {
             if (!(f instanceof Factory))
                 return;
