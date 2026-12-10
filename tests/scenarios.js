@@ -365,6 +365,91 @@ const G = {
         await context.close();
     }
 
+    // --- per-region summary pages: like All Islands but only the islands of one region
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);
+        await page.evaluate(HELPERS);
+        const before = await page.evaluate(() => view.islandOptions().filter(o => o.isRegionSummary()).map(o => o.summaryRegion.guid));
+        const testRegion = await page.evaluate(() => T.isl().region.guid);
+        check('only regions that have islands get a summary page', before.length === 1 && before[0] === testRegion, JSON.stringify({ before, testRegion }));
+
+        // a second Old World island with spare bakeries, and an island in another region
+        await page.evaluate(G => {
+            const test = T.isl();
+            view.islandManager.create('Second', test.session);
+            const other = view.sessions.find(s => s.region !== test.region && s.region);
+            view.islandManager.create('Third', other);
+            const b = view.islands().find(i => i.name() === 'Second');
+            b.assetsMap.get(G.bakery).addInstance({ existingBuildings: 6 });
+            const c = view.islands().find(i => i.name() === 'Third');
+            const lvl = c.populationLevels.find(l => l.available());
+            lvl.existingBuildings(50);
+        }, G);
+        await lib.settle(page);
+
+        const totals = G => {
+            const all = view.islandManager.allIslands;
+            const test = T.isl();
+            const own = view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === test.region);
+            const third = view.islands().find(i => i.name() === 'Third');
+            const otherSum = view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === third.region);
+            const isls = view.islands().filter(i => !i.isAllIslands() && i.region === test.region);
+            const find = (list, g) => (list().find(x => x.product.guid === g) || {}).amount || 0;
+            const residents = s => s.combinedResidents().reduce((a, c) => a + c.residents, 0);
+            return {
+                summaries: view.islandOptions().filter(o => o.isRegionSummary()).length,
+                bread: isls.reduce((a, i) => a + i.assetsMap.get(G.bread).shortfall(), 0),
+                ownOver: find(own.overProduction, G.bread), allOver: find(all.overProduction, G.bread),
+                ownRes: residents(own), otherRes: residents(otherSum), allRes: residents(all),
+                thirdRes: third.populationLevels.reduce((b, l) => b + l.residents(), 0),
+                testRes: isls.reduce((a, i) => a + i.populationLevels.reduce((b, l) => b + l.residents(), 0), 0),
+                name: own.name(), otherName: otherSum.name(),
+            };
+        };
+        const r1 = await page.evaluate(totals, G);
+        check('a summary page appears for each region in use', r1.summaries === 2 && r1.name !== r1.otherName, JSON.stringify(r1));
+        check('region page sums only that region (bread surplus, residents)',
+            r1.bread < 0 && near(r1.ownOver, -r1.bread) && near(r1.ownRes, r1.testRes) && r1.thirdRes > 0 && near(r1.otherRes, r1.thirdRes) && near(r1.allRes, r1.testRes + r1.thirdRes), JSON.stringify(r1));
+
+        // bread shipped from Second to Third leaves the Old World page but not All Islands
+        await page.evaluate(G => {
+            const b = view.islands().find(i => i.name() === 'Second');
+            const c = view.islands().find(i => i.name() === 'Third');
+            const list = b.assetsMap.get(G.bakery).tradeList;
+            list.selectedIsland(c); list.export(true); list.newAmount(1); list.create();
+        }, G);
+        await lib.settle(page);
+        const r2 = await page.evaluate(totals, G);
+        check('trade to another region counts as export on the region page, cancels on All Islands',
+            near(r2.ownOver, r1.ownOver - 1) && near(r2.allOver, r1.allOver), JSON.stringify({ r1, r2 }));
+
+        await page.evaluate(() => {
+            view.island(view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === T.isl().region));
+        });
+        await lib.settle(page);
+        const dom = await page.evaluate(() => ({
+            pickers: [...document.querySelectorAll('.ui-fchain-picker')].filter(e => e.offsetParent).length,
+            inputs: [...document.querySelectorAll('#residents-view input')].filter(e => e.offsetParent).length,
+            tiles: [...document.querySelectorAll('.ui-combined-residents')].filter(e => e.offsetParent).length,
+            selected: document.querySelector('#islands').selectedOptions[0].textContent,
+            region: T.isl().region.name(),
+        }));
+        check('region page hides building sections and is selected in the drop-down',
+            dom.pickers === 0 && dom.inputs === 0 && dom.tiles > 0 && dom.selected.includes(dom.region), JSON.stringify(dom));
+
+        // deleting the only island of a region removes its page and leaves it if it was shown
+        await page.evaluate(() => {
+            const c = view.islands().find(i => i.name() === 'Third');
+            view.island(view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === c.region));
+            view.islandManager.delete(c);
+        });
+        await lib.settle(page);
+        const r3 = await page.evaluate(() => ({ summaries: view.islandOptions().filter(o => o.isRegionSummary()).length, current: view.island() === view.islandManager.allIslands }));
+        check('deleting the last island of a region removes its page', r3.summaries === 1 && r3.current, JSON.stringify(r3));
+        check('no page errors', errors.length === 0, errors.join('\n'));
+        await context.close();
+    }
+
     // --- coal from kilns and mines on one island
     {
         const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('2-old-world-all-tiers').localStorage);

@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <!-- ?v=... makes the browser load the new file after an update instead of a cached copy -->
-    <link rel="stylesheet" href="./style.css?v=fork-11" />
+    <link rel="stylesheet" href="./style.css?v=fork-12" />
 
     <!-- jQuery library -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -25,7 +25,7 @@
     <!--<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.0/knockout-min.js"></script>-->
 
     <!-- <script src="js/params.js"></script> -->
-    <script src="./dist/calculator.bundle.js?v=fork-11"></script>
+    <script src="./dist/calculator.bundle.js?v=fork-12"></script>
 
 </head>
 <body>
@@ -89,7 +89,7 @@
             <div class="input-group input-group-sm" data-bind="visible: $root.islands().length > 1" style="width: unset;">
 
 
-                <select name="islands" class="custom-select" id="islands" data-bind="value: $root.island, options: $root.islands, optionsText: i => i.sessionExtendedName()" style="max-width: 20rem"></select>
+                <select name="islands" class="custom-select" id="islands" data-bind="value: $root.island, options: $root.islandOptions, optionsText: i => i.sessionExtendedName()" style="max-width: 20rem"></select>
                 <div class="input-group-append">
                     <button type="button" class="btn">
                         <img data-toggle="modal" data-target="#island-management-dialog" class="icon-navbar" src="./icons/icon_map.png" />
@@ -153,7 +153,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="text-muted small" data-bind="visible: !$root.island().combinedResidents().length, text: $root.texts.allIslandsNoResidents.name"></div>
+                        <div class="text-muted small" data-bind="visible: !$root.island().combinedResidents().length, text: $root.island().isRegionSummary() ? $root.texts.regionNoResidents.name().replace('{region}', $root.island().summaryRegion.name()) : $root.texts.allIslandsNoResidents.name()"></div>
                         <!-- /ko -->
                     </div>
                     <btn class="btn btn-light float-right align-middle" data-bind="visible: !$root.island().isAllIslands(), click: () => $root.island().reset(), text: $root.texts.reset.name()">Reset</btn>
@@ -163,7 +163,7 @@
             <!-- required resources: shortfall per good in t/min -->
             <div data-bind="visible: $root.island().requiredResources().length">
                 <collapsible params="id: 'required-resources', heading: $root.texts.requiredResources.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
-                    <div class="text-muted small mb-2" data-bind="visible: $root.island().isAllIslands(), text: $root.texts.allIslandsTotals.name"></div>
+                    <div class="text-muted small mb-2" data-bind="visible: $root.island().isAllIslands(), text: $root.island().isRegionSummary() ? $root.texts.regionTotals.name().replace('{region}', $root.island().summaryRegion.name()) : $root.texts.allIslandsTotals.name()"></div>
                     <div class="inline-list-stretched" data-bind="with: $root.island()">
                         <div class="ui-tier-input fleft" data-bind="template: {name: 'required-tile', foreach: $data.requiredResources}">
                         </div>
