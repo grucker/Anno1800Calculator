@@ -365,6 +365,52 @@ const G = {
         await context.close();
     }
 
+    // --- trade routes dialog: filter by region or by the open island
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);
+        await page.evaluate(HELPERS);
+        const r = await page.evaluate(async G => {
+            view.islandManager.create('Second', view.assetsMap.get(180023)); // Old World
+            view.islandManager.create('Third', view.assetsMap.get(180025));  // New World
+            const byName = n => view.islands().find(i => i.name() === n);
+            const route = (fromName, toName) => {
+                const list = byName(toName).assetsMap.get(G.bakery).tradeList;
+                list.selectedIsland(byName(fromName)); list.export(false); list.newAmount(1); list.create();
+            };
+            route('Second', 'Test');
+            route('Third', 'Second');
+            const tm = view.tradeManager;
+            const names = () => tm.filteredRoutes().map(r => r.from.name() + '>' + r.to.name()).sort().join(',');
+            const out = { region: T.isl().region && T.isl().region.guid };
+            view.island(T.isl());
+            tm.filter('all'); out.all = names();
+            tm.filter('island'); out.island = names();
+            view.island(byName('Third')); out.islandThird = names();
+            tm.filter('5000000'); out.oldWorld = names();
+            tm.filter('5000001'); out.newWorld = names();
+            tm.filter('160001'); out.arctic = names();
+            const summary = g => view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion.guid === g);
+            tm.filter('island');
+            view.island(summary(5000001)); out.nwSummary = names();
+            view.island(view.islandManager.allIslands); out.allSummary = names();
+            tm.filter('160001');
+            $('#trade-routes-management-dialog').modal('show');
+            await new Promise(r => setTimeout(r, 600));
+            out.rows = document.querySelectorAll('#trade-routes-management-dialog tbody tr').length;
+            out.options = document.querySelectorAll('#trade-routes-filter-select option').length;
+            out.stored = localStorage.getItem('tradeRoutesFilter');
+            tm.filter('all');
+            return out;
+        }, G);
+        check('trade routes filter: all shows every route', r.all === 'Second>Test,Third>Second', JSON.stringify(r));
+        check('trade routes filter: current island shows routes it sends or receives', r.island === 'Second>Test' && r.islandThird === 'Third>Second', JSON.stringify(r));
+        check('trade routes filter: region shows routes with either end in it', r.region !== 5000000 || (r.oldWorld === 'Second>Test,Third>Second' && r.newWorld === 'Third>Second' && r.arctic === ''), JSON.stringify(r));
+        check('trade routes filter: current island on a region page = that region, on All Islands = all', r.nwSummary === 'Third>Second' && r.allSummary === 'Second>Test,Third>Second', JSON.stringify(r));
+        check('trade routes dialog shows the filter and only matching rows', r.rows === 0 && r.options === 2 + 4 && r.stored === '160001', JSON.stringify(r));
+        check('no page errors', errors.length === 0, errors.join('\n'));
+        await context.close();
+    }
+
     // --- per-region summary pages: like All Islands but only the islands of one region
     {
         const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);

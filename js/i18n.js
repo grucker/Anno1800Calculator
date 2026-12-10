@@ -547,6 +547,14 @@ export let texts = {
         english: "Demand that built buildings and imports do not cover (t/min)",
         german: "Bedarf, den gebaute Gebäude und Importe nicht decken (t/min)"
     },
+    currentIsland: {
+        english: "Current island",
+        german: "Aktuelle Insel"
+    },
+    tradeRoutesFilter: {
+        english: "Show",
+        german: "Anzeigen"
+    },
     overProductionSection: {
         english: "Over Production",
         german: "Überproduktion"
