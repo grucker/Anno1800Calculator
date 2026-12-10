@@ -89,6 +89,68 @@ const G = {
         check('Over Production lists the bread surplus (supply - demand)', r2.listed != null && near(r2.listed, r.supply - r.demand) && !r2.required, JSON.stringify(r2));
         check('workforce counts built buildings of all instances', near(r.workforce, 3 * r.perBuilding), JSON.stringify(r));
 
+        // chain depth shading: flour only feeds bakeries (1 level down), grain feeds the mills (2 down),
+        // goods residents need directly stay unshaded
+        r2.depth = await page.evaluate(G => {
+            const list = T.isl().requiredResources();
+            const depthOf = guid => { const e = list.find(x => x.product === T.get(guid)); return e ? e.depth : null; };
+            const tiles = Array.from(document.querySelectorAll('.ui-required-resource:not(.ui-overproduction-resource)'));
+            const flourIdx = list.findIndex(x => x.product === T.get(G.flour));
+            return {
+                flour: depthOf(G.flour), grain: depthOf(G.grain),
+                flourTile: flourIdx >= 0 ? tiles[flourIdx].className : null,
+                needDepths: list.filter(x => x.product.factories.some(f => f.demands().some(d => d.amount() > 1e-6 && !d.consumer))).map(x => x.depth),
+            };
+        }, G);
+        check('flour is shaded one level down, grain two levels down',
+            r2.depth.flour === 1 && (r2.depth.grain === null || r2.depth.grain === 2) && /chain-depth-1/.test(r2.depth.flourTile), JSON.stringify(r2.depth));
+        check('goods residents need directly are not shaded', r2.depth.needDepths.every(d => d === 0), JSON.stringify(r2.depth));
+        // exporting some flour to another island must not hide that bakeries use it
+        await page.evaluate(G => {
+            view.islandManager.create('Export target', view.assetsMap.get(180023));
+            const other = view.islands().find(i => i.name() === 'Export target');
+            const list = T.get(G.flour).factories.find(f => f.canBeBuiltOnIsland).tradeList;
+            list.selectedIsland(other); list.export(true); list.newAmount(0.2); list.create();
+        }, G);
+        await lib.settle(page);
+        r2.exportDepth = await page.evaluate(G => {
+            const e = T.isl().requiredResources().find(x => x.product === T.get(G.flour));
+            const f = T.get(G.flour).factories.find(f => f.canBeBuiltOnIsland);
+            const out = { depth: e ? e.depth : null, exported: f.tradeList.inputAmount() };
+            for (const r of f.tradeList.routes().slice()) view.tradeManager.remove(r);
+            return out;
+        }, G);
+        check('a good exported by trade route and used by buildings is still shaded', r2.exportDepth.depth === 1 && r2.exportDepth.exported > 0.1, JSON.stringify(r2.exportDepth));
+
+        // items: no entry -> default inputs; an entry with an item -> the Required list follows that entry
+        r2.items = await page.evaluate(async () => {
+            const isl = T.isl();
+            const settle = () => new Promise(r => setTimeout(r, 300));
+            const STEEL = 1010219, IRON = 1010227, SEWING_FACTORY = 1010284;
+            isl.populationLevels.find(l => l.guid === 15000002).residence.existingBuildings(20); // artisans need sewing machines
+            const f = T.get(SEWING_FACTORY);
+            const dario = f.items.find(e => e.item.guid === 191424);
+            const inputs = () => { const m = f.getInputAmounts(); return { steel: m.get(STEEL) || 0, iron: m.get(IRON) || 0 }; };
+            await settle();
+            const out = { none: inputs() };
+            dario.defaultChecked(true);
+            await settle();
+            out.typeDefaultNoEntry = inputs();
+            dario.defaultChecked(false);
+            const inst = f.addInstance({ existingBuildings: 0 });
+            inst.itemChecked(dario)(true);
+            await settle();
+            out.entryWithItem = inputs();
+            f.removeInstance(inst);
+            isl.populationLevels.find(l => l.guid === 15000002).residence.existingBuildings(0);
+            await settle();
+            return out;
+        });
+        check('no sewing machine entry: Required uses default inputs (steel), even with the type-level item ticked',
+            r2.items.none.steel > 0.1 && r2.items.none.iron === 0 && r2.items.typeDefaultNoEntry.steel > 0.1 && r2.items.typeDefaultNoEntry.iron === 0, JSON.stringify(r2.items));
+        check('a 0-built entry with Dario: Required follows its items (iron ore instead of steel)',
+            r2.items.entryWithItem.steel === 0 && r2.items.entryWithItem.iron > 0.1, JSON.stringify(r2.items));
+
         // per-instance module on grain farms
         r = await page.evaluate(G => {
             const farm = T.get(G.grainFarm);

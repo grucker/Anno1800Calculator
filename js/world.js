@@ -612,6 +612,25 @@ class Island {
             return p.factories.find(ok) || null;
         };
 
+        // how far down a production chain a good sits: one more than the closest good whose producer
+        // uses it as an input (flour 1 under bread, grain 2). A good that also has direct demand
+        // (residents, trade routes, contracts, public buildings) still counts as a child when any
+        // building uses it; only goods with no building consuming them are 0.
+        this.chainDepth = (p, seen) => {
+            seen = seen || new Set();
+            if (seen.has(p))
+                return Infinity; // cycle: ignore this path
+            seen.add(p);
+            var best = Infinity;
+            for (var f of p.factories)
+                for (var d of f.demands()) {
+                    if (d.amount() <= ACCURACY || !(d.consumer instanceof Factory) || !d.consumer.product)
+                        continue;
+                    best = Math.min(best, 1 + this.chainDepth(d.consumer.product, new Set(seen)));
+                }
+            return best === Infinity ? 0 : best;
+        };
+
         // All Islands view (and the per-region summary pages built from it): each good's shortfall summed
         // over every island (of the region). An island's demand includes its exports (trade routes, docklands
         // contracts) and its supply includes its imports, so goods moved between the included islands cancel
@@ -653,8 +672,17 @@ class Island {
                 var result = [];
                 for (var p of orderedProducts()) {
                     var amount = sign * (sums.get(p.guid) || 0);
-                    if (amount > ACCURACY)
-                        result.push({ product: p, factory: null, buildFactory: null, amount: amount, isImport: false });
+                    if (amount > ACCURACY) {
+                        // shallowest depth on any included island that is short of the good
+                        var depth = Infinity;
+                        if (sign > 0)
+                            for (var isl of included()) {
+                                var ip = isl.assetsMap.get(p.guid);
+                                if (ip && ip.shortfall && ip.shortfall() > ACCURACY)
+                                    depth = Math.min(depth, isl.chainDepth(ip));
+                            }
+                        result.push({ product: p, factory: null, buildFactory: null, amount: amount, isImport: false, depth: depth === Infinity ? 0 : depth });
+                    }
                 }
                 return result;
             };
@@ -685,7 +713,7 @@ class Island {
                         factory = f;
                 }
 
-                result.push({ product: p, factory: factory, buildFactory: buildableProducer(p, factory), amount: amount, isImport: importAmount > amount / 2 });
+                result.push({ product: p, factory: factory, buildFactory: buildableProducer(p, factory), amount: amount, isImport: importAmount > amount / 2, depth: this.chainDepth(p) });
             }
             return result;
         });

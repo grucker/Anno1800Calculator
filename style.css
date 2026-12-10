@@ -981,6 +981,18 @@ right connector from last child*/
     font-size: 0.7rem;
 }
 
+/* goods only needed as inputs of other buildings: pale blue, darker per level down the chain */
+.ui-required-resource.chain-depth {
+    border-radius: 4px;
+    padding: 2px 4px;
+}
+
+.ui-required-resource.chain-depth-1 { background-color: rgba(66, 153, 225, 0.14); }
+.ui-required-resource.chain-depth-2 { background-color: rgba(66, 153, 225, 0.26); }
+.ui-required-resource.chain-depth-3 { background-color: rgba(66, 153, 225, 0.38); }
+.ui-required-resource.chain-depth-4 { background-color: rgba(66, 153, 225, 0.50); }
+.ui-required-resource.chain-depth-5 { background-color: rgba(66, 153, 225, 0.62); }
+
 .ui-fchain-item-overproduction {
     color: #28a745;
     font-size: 0.8rem;
