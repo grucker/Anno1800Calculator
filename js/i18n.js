@@ -559,6 +559,14 @@ export let texts = {
         english: "Totals over all islands, including trade routes and docklands. Goods traded between your islands cancel out.",
         german: "Summen über alle Inseln, inklusive Handelsrouten und Docklands. Zwischen deinen Inseln gehandelte Waren heben sich auf."
     },
+    regionTotals: {
+        english: "Totals over the islands in {region}, including trade routes and docklands. Goods traded between these islands cancel out; trade with other regions counts as import or export.",
+        german: "Summen über die Inseln in {region}, inklusive Handelsrouten und Docklands. Zwischen diesen Inseln gehandelte Waren heben sich auf; Handel mit anderen Regionen zählt als Import oder Export."
+    },
+    regionNoResidents: {
+        english: "No residents on any island in {region} yet",
+        german: "Noch keine Einwohner auf einer Insel in {region}"
+    },
     allIslandsNoResidents: {
         english: "No residents on any island yet",
         german: "Noch keine Einwohner auf irgendeiner Insel"
