@@ -627,8 +627,12 @@ export class Factory extends Consumer {
             this.setBuffExtraGoods = sumOverInstances("setBuffExtraGoods");
         }
 
-        // extra good factor a new instance would get, used to turn a shortfall into input demand
-        this.extraGoodFactor = ko.pureComputed(() => extraGoodFactorOf(this, key => this[key + "Default"](), equipment => equipment.defaultChecked()));
+        // extra good factor used to turn a shortfall into input demand: that of the first entry
+        // (like productivity); with no entry, the type defaults for modules and buffs and no items
+        this.extraGoodFactor = ko.pureComputed(() => {
+            var inst = this.instances()[0];
+            return inst ? inst.extraGoodFactor() : extraGoodFactorOf(this, key => this[key + "Default"](), equipment => false);
+        });
 
         this.initFactoryAmounts();
 
@@ -821,10 +825,19 @@ export class Factory extends Consumer {
         }
 
         var shortfall = this.shortfallInputAmount();
-        for (var [guid, factor] of this.getInputFactors(this.items.filter(e => e.defaultChecked())))
+        for (var [guid, factor] of this.shortfallInputFactors())
             add(guid, shortfall * factor);
 
         return result;
+    }
+
+    /**
+     * Inputs per cycle for the shortfall share: the items of the first entry on this island,
+     * the building's default inputs when it has no entry yet
+     */
+    shortfallInputFactors() {
+        var inst = this.instances()[0];
+        return inst ? inst.getInputFactors() : this.getInputFactors([]);
     }
 
     nextInstanceId() {

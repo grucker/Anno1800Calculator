@@ -206,7 +206,7 @@ export class TradeManager {
                 var island = view.island();
                 if (island.isAllIslands()) {
                     // summary pages: per-region pages filter by their region, All Islands shows everything
-                    var reg = regionOf(island);
+                    var reg = island.summaryRegion;
                     return reg ? (a, b) => regionOf(a) === reg || regionOf(b) === reg : () => true;
                 }
                 return (a, b) => a === island || b === island;

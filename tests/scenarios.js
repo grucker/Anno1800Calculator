@@ -89,6 +89,68 @@ const G = {
         check('Over Production lists the bread surplus (supply - demand)', r2.listed != null && near(r2.listed, r.supply - r.demand) && !r2.required, JSON.stringify(r2));
         check('workforce counts built buildings of all instances', near(r.workforce, 3 * r.perBuilding), JSON.stringify(r));
 
+        // chain depth shading: flour only feeds bakeries (1 level down), grain feeds the mills (2 down),
+        // goods residents need directly stay unshaded
+        r2.depth = await page.evaluate(G => {
+            const list = T.isl().requiredResources();
+            const depthOf = guid => { const e = list.find(x => x.product === T.get(guid)); return e ? e.depth : null; };
+            const tiles = Array.from(document.querySelectorAll('.ui-required-resource:not(.ui-overproduction-resource)'));
+            const flourIdx = list.findIndex(x => x.product === T.get(G.flour));
+            return {
+                flour: depthOf(G.flour), grain: depthOf(G.grain),
+                flourTile: flourIdx >= 0 ? tiles[flourIdx].className : null,
+                needDepths: list.filter(x => x.product.factories.some(f => f.demands().some(d => d.amount() > 1e-6 && !d.consumer))).map(x => x.depth),
+            };
+        }, G);
+        check('flour is shaded one level down, grain two levels down',
+            r2.depth.flour === 1 && (r2.depth.grain === null || r2.depth.grain === 2) && /chain-depth-1/.test(r2.depth.flourTile), JSON.stringify(r2.depth));
+        check('goods residents need directly are not shaded', r2.depth.needDepths.every(d => d === 0), JSON.stringify(r2.depth));
+        // exporting some flour to another island must not hide that bakeries use it
+        await page.evaluate(G => {
+            view.islandManager.create('Export target', view.assetsMap.get(180023));
+            const other = view.islands().find(i => i.name() === 'Export target');
+            const list = T.get(G.flour).factories.find(f => f.canBeBuiltOnIsland).tradeList;
+            list.selectedIsland(other); list.export(true); list.newAmount(0.2); list.create();
+        }, G);
+        await lib.settle(page);
+        r2.exportDepth = await page.evaluate(G => {
+            const e = T.isl().requiredResources().find(x => x.product === T.get(G.flour));
+            const f = T.get(G.flour).factories.find(f => f.canBeBuiltOnIsland);
+            const out = { depth: e ? e.depth : null, exported: f.tradeList.inputAmount() };
+            for (const r of f.tradeList.routes().slice()) view.tradeManager.remove(r);
+            return out;
+        }, G);
+        check('a good exported by trade route and used by buildings is still shaded', r2.exportDepth.depth === 1 && r2.exportDepth.exported > 0.1, JSON.stringify(r2.exportDepth));
+
+        // items: no entry -> default inputs; an entry with an item -> the Required list follows that entry
+        r2.items = await page.evaluate(async () => {
+            const isl = T.isl();
+            const settle = () => new Promise(r => setTimeout(r, 300));
+            const STEEL = 1010219, IRON = 1010227, SEWING_FACTORY = 1010284;
+            isl.populationLevels.find(l => l.guid === 15000002).residence.existingBuildings(20); // artisans need sewing machines
+            const f = T.get(SEWING_FACTORY);
+            const dario = f.items.find(e => e.item.guid === 191424);
+            const inputs = () => { const m = f.getInputAmounts(); return { steel: m.get(STEEL) || 0, iron: m.get(IRON) || 0 }; };
+            await settle();
+            const out = { none: inputs() };
+            dario.defaultChecked(true);
+            await settle();
+            out.typeDefaultNoEntry = inputs();
+            dario.defaultChecked(false);
+            const inst = f.addInstance({ existingBuildings: 0 });
+            inst.itemChecked(dario)(true);
+            await settle();
+            out.entryWithItem = inputs();
+            f.removeInstance(inst);
+            isl.populationLevels.find(l => l.guid === 15000002).residence.existingBuildings(0);
+            await settle();
+            return out;
+        });
+        check('no sewing machine entry: Required uses default inputs (steel), even with the type-level item ticked',
+            r2.items.none.steel > 0.1 && r2.items.none.iron === 0 && r2.items.typeDefaultNoEntry.steel > 0.1 && r2.items.typeDefaultNoEntry.iron === 0, JSON.stringify(r2.items));
+        check('a 0-built entry with Dario: Required follows its items (iron ore instead of steel)',
+            r2.items.entryWithItem.steel === 0 && r2.items.entryWithItem.iron > 0.1, JSON.stringify(r2.items));
+
         // per-instance module on grain farms
         r = await page.evaluate(G => {
             const farm = T.get(G.grainFarm);
@@ -327,6 +389,11 @@ const G = {
             tm.filter('5000000'); out.oldWorld = names();
             tm.filter('5000001'); out.newWorld = names();
             tm.filter('160001'); out.arctic = names();
+            const summary = g => view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion.guid === g);
+            tm.filter('island');
+            view.island(summary(5000001)); out.nwSummary = names();
+            view.island(view.islandManager.allIslands); out.allSummary = names();
+            tm.filter('160001');
             $('#trade-routes-management-dialog').modal('show');
             await new Promise(r => setTimeout(r, 600));
             out.rows = document.querySelectorAll('#trade-routes-management-dialog tbody tr').length;
@@ -338,7 +405,93 @@ const G = {
         check('trade routes filter: all shows every route', r.all === 'Second>Test,Third>Second', JSON.stringify(r));
         check('trade routes filter: current island shows routes it sends or receives', r.island === 'Second>Test' && r.islandThird === 'Third>Second', JSON.stringify(r));
         check('trade routes filter: region shows routes with either end in it', r.region !== 5000000 || (r.oldWorld === 'Second>Test,Third>Second' && r.newWorld === 'Third>Second' && r.arctic === ''), JSON.stringify(r));
+        check('trade routes filter: current island on a region page = that region, on All Islands = all', r.nwSummary === 'Third>Second' && r.allSummary === 'Second>Test,Third>Second', JSON.stringify(r));
         check('trade routes dialog shows the filter and only matching rows', r.rows === 0 && r.options === 2 + 4 && r.stored === '160001', JSON.stringify(r));
+        check('no page errors', errors.length === 0, errors.join('\n'));
+        await context.close();
+    }
+
+    // --- per-region summary pages: like All Islands but only the islands of one region
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);
+        await page.evaluate(HELPERS);
+        const before = await page.evaluate(() => view.islandOptions().filter(o => o.isRegionSummary()).map(o => o.summaryRegion.guid));
+        const testRegion = await page.evaluate(() => T.isl().region.guid);
+        check('only regions that have islands get a summary page', before.length === 1 && before[0] === testRegion, JSON.stringify({ before, testRegion }));
+
+        // a second Old World island with spare bakeries, and an island in another region
+        await page.evaluate(G => {
+            const test = T.isl();
+            view.islandManager.create('Second', test.session);
+            const other = view.sessions.find(s => s.region !== test.region && s.region);
+            view.islandManager.create('Third', other);
+            const b = view.islands().find(i => i.name() === 'Second');
+            b.assetsMap.get(G.bakery).addInstance({ existingBuildings: 6 });
+            const c = view.islands().find(i => i.name() === 'Third');
+            const lvl = c.populationLevels.find(l => l.available());
+            lvl.existingBuildings(50);
+        }, G);
+        await lib.settle(page);
+
+        const totals = G => {
+            const all = view.islandManager.allIslands;
+            const test = T.isl();
+            const own = view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === test.region);
+            const third = view.islands().find(i => i.name() === 'Third');
+            const otherSum = view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === third.region);
+            const isls = view.islands().filter(i => !i.isAllIslands() && i.region === test.region);
+            const find = (list, g) => (list().find(x => x.product.guid === g) || {}).amount || 0;
+            const residents = s => s.combinedResidents().reduce((a, c) => a + c.residents, 0);
+            return {
+                summaries: view.islandOptions().filter(o => o.isRegionSummary()).length,
+                bread: isls.reduce((a, i) => a + i.assetsMap.get(G.bread).shortfall(), 0),
+                ownOver: find(own.overProduction, G.bread), allOver: find(all.overProduction, G.bread),
+                ownRes: residents(own), otherRes: residents(otherSum), allRes: residents(all),
+                thirdRes: third.populationLevels.reduce((b, l) => b + l.residents(), 0),
+                testRes: isls.reduce((a, i) => a + i.populationLevels.reduce((b, l) => b + l.residents(), 0), 0),
+                name: own.name(), otherName: otherSum.name(),
+            };
+        };
+        const r1 = await page.evaluate(totals, G);
+        check('a summary page appears for each region in use', r1.summaries === 2 && r1.name !== r1.otherName, JSON.stringify(r1));
+        check('region page sums only that region (bread surplus, residents)',
+            r1.bread < 0 && near(r1.ownOver, -r1.bread) && near(r1.ownRes, r1.testRes) && r1.thirdRes > 0 && near(r1.otherRes, r1.thirdRes) && near(r1.allRes, r1.testRes + r1.thirdRes), JSON.stringify(r1));
+
+        // bread shipped from Second to Third leaves the Old World page but not All Islands
+        await page.evaluate(G => {
+            const b = view.islands().find(i => i.name() === 'Second');
+            const c = view.islands().find(i => i.name() === 'Third');
+            const list = b.assetsMap.get(G.bakery).tradeList;
+            list.selectedIsland(c); list.export(true); list.newAmount(1); list.create();
+        }, G);
+        await lib.settle(page);
+        const r2 = await page.evaluate(totals, G);
+        check('trade to another region counts as export on the region page, cancels on All Islands',
+            near(r2.ownOver, r1.ownOver - 1) && near(r2.allOver, r1.allOver), JSON.stringify({ r1, r2 }));
+
+        await page.evaluate(() => {
+            view.island(view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === T.isl().region));
+        });
+        await lib.settle(page);
+        const dom = await page.evaluate(() => ({
+            pickers: [...document.querySelectorAll('.ui-fchain-picker')].filter(e => e.offsetParent).length,
+            inputs: [...document.querySelectorAll('#residents-view input')].filter(e => e.offsetParent).length,
+            tiles: [...document.querySelectorAll('.ui-combined-residents')].filter(e => e.offsetParent).length,
+            selected: document.querySelector('#islands').selectedOptions[0].textContent,
+            region: T.isl().region.name(),
+        }));
+        check('region page hides building sections and is selected in the drop-down',
+            dom.pickers === 0 && dom.inputs === 0 && dom.tiles > 0 && dom.selected.includes(dom.region), JSON.stringify(dom));
+
+        // deleting the only island of a region removes its page and leaves it if it was shown
+        await page.evaluate(() => {
+            const c = view.islands().find(i => i.name() === 'Third');
+            view.island(view.islandOptions().find(o => o.isRegionSummary() && o.summaryRegion === c.region));
+            view.islandManager.delete(c);
+        });
+        await lib.settle(page);
+        const r3 = await page.evaluate(() => ({ summaries: view.islandOptions().filter(o => o.isRegionSummary()).length, current: view.island() === view.islandManager.allIslands }));
+        check('deleting the last island of a region removes its page', r3.summaries === 1 && r3.current, JSON.stringify(r3));
         check('no page errors', errors.length === 0, errors.join('\n'));
         await context.close();
     }
