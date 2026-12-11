@@ -1,5 +1,5 @@
 // @ts-check
-import { ACCURACY, ALL_ISLANDS, createIntInput, createFloatInput, NamedElement, EPSILON } from './util.js'
+import { ACCURACY, ALL_ISLANDS, createIntInput, createFloatInput, NamedElement, EPSILON, formatNumber } from './util.js'
 import { Product } from './production.js'
 import { Factory } from './factories.js'
 
@@ -171,6 +171,75 @@ export class TradeList {
         this.newAmount(Math.max(overProduction, this.factory.substitutableOutputAmount()));
 
         this.unusedIslands(islands);
+    }
+}
+
+// Island page "Create trade route" dialog: pick a good the island over-produces
+// (e.g. extra goods from items) and edit the trade routes of one of its producers.
+export class IslandTradeView {
+    constructor() {
+        this.selectedProduct = ko.observable(null);
+
+        // surplus goods of the open island, then goods it already ships away without a surplus left
+        this.goods = ko.pureComputed(() => {
+            var island = view.island();
+            if (!island || island.isAllIslands() || !island.overProduction)
+                return [];
+
+            var result = island.overProduction().map(e => ({ product: e.product, amount: e.amount }));
+            var listed = new Set(result.map(e => e.product));
+            for (var r of view.tradeManager.routes()) {
+                if (r.from !== island || !r.fromFactory.product || listed.has(r.fromFactory.product))
+                    continue;
+                var p = r.fromFactory.product;
+                listed.add(p);
+                result.push({ product: p, amount: 0 });
+            }
+            return result;
+        });
+
+        this.tradeList = ko.pureComputed(() => {
+            var product = this.selectedProduct();
+            var factory = product ? this.factoryFor(product) : null;
+            return factory ? factory.tradeList : null;
+        });
+
+        this.tradeList.subscribe(list => {
+            if (list)
+                list.onShow();
+        });
+
+        view.island.subscribe(() => this.selectedProduct(null));
+    }
+
+    goodText(entry) {
+        return entry.product.name() + (entry.amount > ACCURACY ? ' (' + formatNumber(entry.amount) + ' t/min)' : '');
+    }
+
+    // producer that carries the routes: one that already has routes, else the chosen producer, else the first one
+    factoryFor(product) {
+        var factories = (product.factories || []).filter(f => f.tradeList);
+        if (!factories.length)
+            return null;
+
+        for (var f of factories)
+            if (f.tradeList.routes().length)
+                return f;
+
+        var fixed = product.fixedFactory ? product.fixedFactory() : null;
+        if (fixed && factories.indexOf(fixed) != -1)
+            return fixed;
+
+        return factories[0];
+    }
+
+    open() {
+        var goods = this.goods();
+        var current = this.selectedProduct();
+        if (!goods.some(g => g.product === current))
+            this.selectedProduct(goods.length ? goods[0].product : null);
+        else if (this.tradeList())
+            this.tradeList().onShow();
     }
 }
 

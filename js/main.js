@@ -5,7 +5,7 @@ import { languageCodes, texts as locaTexts, options, serverOptions } from './i18
 import { PopulationLevel, ResidenceBuilding } from './population.js'
 import { NewspaperNeedConsumption, NewspaperNeedConsumptionEntry } from './consumption.js'
 import { Consumer, Factory } from './factories.js'
-import { NPCTrader, ContractUpgradeManager, TradeManager, ContractCreatorFactory } from './trade.js'
+import { NPCTrader, ContractUpgradeManager, TradeManager, ContractCreatorFactory, IslandTradeView } from './trade.js'
 import { Region, Session, IslandManager } from './world.js'
 import { DarkMode, ViewMode, Template, ProductionChainView, ResidenceEffectView, CollapsibleStates } from './views.js'
 
@@ -610,6 +610,7 @@ function init(isFirstRun, configVersion) {
 
 
     view.tradeManager = new TradeManager();
+    view.islandTrade = new IslandTradeView();
 
     if (params.tradeContracts) {
         view.contractCreatorFactory = new ContractCreatorFactory();

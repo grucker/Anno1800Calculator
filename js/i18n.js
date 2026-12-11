@@ -559,6 +559,18 @@ export let texts = {
         english: "Over Production",
         german: "Überproduktion"
     },
+    createTradeRoute: {
+        english: "Create trade route",
+        german: "Handelsroute erstellen"
+    },
+    createTradeRouteDescription: {
+        english: "Ship a good this island over-produces, e.g. extra goods from items, to another island.",
+        german: "Eine Ware, die diese Insel überproduziert (z. B. Zusatzwaren durch Items), zu einer anderen Insel verschiffen."
+    },
+    good: {
+        english: "Good",
+        german: "Ware"
+    },
     overProductionDescription: {
         english: "Produced above the island's consumption (t/min)",
         german: "Mehr produziert, als die Insel verbraucht (t/min)"

@@ -411,6 +411,82 @@ const G = {
         await context.close();
     }
 
+    // --- island page: "Create trade route" button at the end of Over Production
+    {
+        const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);
+        await page.evaluate(HELPERS);
+        await page.evaluate(G => {
+            const test = T.isl();
+            view.islandManager.create('Second', test.session);
+            view.islandManager.create('Third', test.session);
+            const second = view.islands().find(i => i.name() === 'Second');
+            second.assetsMap.get(G.bakery).addInstance({ existingBuildings: 2, percentBoost: 100 });
+            view.island(second);
+        }, G);
+        await lib.settle(page);
+        const visible = sel => page.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => e.offsetParent).length, sel);
+        const r = { button: await visible('.ui-create-trade-route') };
+        await page.click('.ui-create-trade-route');
+        await new Promise(res => setTimeout(res, 700));
+        Object.assign(r, await page.evaluate(G => {
+            const v = view.islandTrade;
+            const second = view.island();
+            const sel = document.querySelector('#island-trade-good-select');
+            return {
+                dialogOpen: document.querySelector('#island-trade-route-dialog').classList.contains('show'),
+                goods: v.goods().map(g => g.product.guid),
+                options: sel ? sel.options.length : -1,
+                selected: v.selectedProduct() && v.selectedProduct().guid,
+                surplus: -second.assetsMap.get(G.bread).shortfall(),
+                newAmount: v.tradeList() && v.tradeList().newAmount(),
+                exportOn: v.tradeList() && v.tradeList().export(),
+                islandSelect: !!document.querySelector('#island-trade-trade-route-island'),
+            };
+        }, G));
+        // pick bread, ship the whole surplus to Third with the + button
+        await page.evaluate(G => {
+            const v = view.islandTrade;
+            v.selectedProduct(view.island().assetsMap.get(G.bread));
+            const list = v.tradeList();
+            list.selectedIsland(view.islands().find(i => i.name() === 'Third'));
+        }, G);
+        await lib.settle(page);
+        await page.click('#island-trade-route-dialog form button');
+        await lib.settle(page);
+        Object.assign(r, await page.evaluate(G => {
+            const v = view.islandTrade;
+            const third = view.islands().find(i => i.name() === 'Third');
+            const routes = view.tradeManager.routes().map(x => x.from.name() + '>' + x.to.name() + ':' + x.fromFactory.product.guid + ':' + x.amount().toFixed(2));
+            const out = { routes, rows: document.querySelectorAll('#island-trade-route-dialog tbody tr').length,
+                stillListed: v.goods().some(g => g.product.guid === G.bread), secondSurplus: -view.island().assetsMap.get(G.bread).shortfall() };
+            view.island(third);
+            out.thirdGoods = v.goods().map(g => g.product.guid);
+            return out;
+        }, G));
+        await page.evaluate(() => { $('#island-trade-route-dialog').modal('hide'); });
+        await new Promise(res => setTimeout(res, 600));
+        await page.evaluate(() => { view.island(view.islandManager.allIslands); });
+        await lib.settle(page);
+        r.buttonAllIslands = await visible('.ui-create-trade-route');
+        // the building dialog still shows its trade routes section from the shared template
+        r.factoryDialog = await page.evaluate(async G => {
+            view.island(T.isl());
+            view.selectedFactory(T.get(G.bakery));
+            $('#factory-config-dialog').modal('show');
+            await new Promise(res => setTimeout(res, 700));
+            return { island: !!document.querySelector('#factory-config-trade-route-island'), plus: document.querySelectorAll('#factory-config-dialog form .fa-plus').length };
+        }, G);
+        const amt = r.surplus.toFixed(2);
+        check('Over Production row ends with a Create trade route button', r.button === 1 && r.dialogOpen, JSON.stringify(r));
+        check('picker lists only surplus goods, amount = island surplus, set to ship out', r.goods.includes(G.bread) && r.options === r.goods.length && r.newAmount > 0 && Math.abs(r.newAmount - r.surplus) < 1e-6 && r.exportOn && r.islandSelect, JSON.stringify(r));
+        check('+ creates the route from this island; the good stays listed while shipped', r.routes.includes('Second>Third:' + G.bread + ':' + amt) && r.rows === 1 && r.stillListed && Math.abs(r.secondSurplus) < 1e-6, JSON.stringify(r));
+        check('imported surplus can be forwarded: receiving island lists the good', r.thirdGoods.includes(G.bread), JSON.stringify(r));
+        check('button hidden on All Islands', r.buttonAllIslands === 0, JSON.stringify(r));
+        check('building dialog still shows its trade routes section', r.factoryDialog.island || r.factoryDialog.plus > 0, JSON.stringify(r.factoryDialog));
+        check('no page errors', errors.length === 0, errors.join('\n'));
+        await context.close();
+    }
+
     // --- per-region summary pages: like All Islands but only the islands of one region
     {
         const { page, errors, context } = await lib.openCalculator(browser, 'current', fixture('1-farmers-workers').localStorage);

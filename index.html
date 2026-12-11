@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
     <!-- ?v=... makes the browser load the new file after an update instead of a cached copy -->
-    <link rel="stylesheet" href="./style.css?v=fork-13" />
+    <link rel="stylesheet" href="./style.css?v=fork-14" />
 
     <!-- jQuery library -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
@@ -25,7 +25,7 @@
     <!--<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/knockout/3.5.0/knockout-min.js"></script>-->
 
     <!-- <script src="js/params.js"></script> -->
-    <script src="./dist/calculator.bundle.js?v=fork-13"></script>
+    <script src="./dist/calculator.bundle.js?v=fork-14"></script>
 
 </head>
 <body>
@@ -65,6 +65,7 @@
     <div data-bind="template: 'island-management-dialog'"></div>
     <div data-bind="template: 'island-rename-dialog'"></div>
     <div data-bind="template: 'trade-routes-management-dialog'"></div>
+    <div data-bind="template: 'island-trade-route-dialog'"></div>
     <div data-bind="template: 'population-level-config-dialog'"></div>
     <div data-bind="template: 'residence-effect-dialog'"></div>
     <div data-bind="template: 'factory-config-dialog'"></div>
@@ -176,6 +177,18 @@
                 <collapsible params="id: 'over-production', heading: $root.texts.overProductionSection.name, collapsed: false, data: $data, fieldsetClass: 'ui-fieldset'">
                     <div class="inline-list-stretched" data-bind="with: $root.island()">
                         <div class="ui-tier-input fleft" data-bind="template: {name: 'overproduction-tile', foreach: $data.overProduction}">
+                        </div>
+                        <!-- create a trade route for a surplus good (e.g. extra goods from items) -->
+                        <div class="ui-tier-input fleft" data-bind="if: !$data.isAllIslands()">
+                            <div class="ui-tier-unit ui-required-resource ui-create-trade-route" data-toggle="modal" data-target="#island-trade-route-dialog" data-bind="click: () => { $root.islandTrade.open(); return true; }, attr: {title: $root.texts.createTradeRoute.name() + ': ' + $root.texts.createTradeRouteDescription.name()}">
+                                <div class="ui-tier-unit-icon">
+                                    <img class="icon-tile" src="./icons/icon_shiptrade.png" data-bind="attr: {alt: $root.texts.createTradeRoute.name}" />
+                                    <span class="fa fa-plus ui-create-trade-route-plus"></span>
+                                </div>
+                                <div class="ui-fchain-item-count">
+                                    <span data-bind="text: $root.texts.createTradeRoute.name"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </collapsible>
