@@ -1,0 +1,28 @@
+<div id="island-trade-route-dialog" class="modal fade" role="dialog" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" data-bind="with: $root.islandTrade">
+            <div class="modal-header">
+                <h4>
+                    <span data-bind="text: $root.texts.createTradeRoute.name"></span>
+                    <small class="text-muted" data-bind="text: $root.island().name()"></small>
+                </h4>
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small" data-bind="text: $root.texts.createTradeRouteDescription.name"></p>
+                <div class="form-inline mb-3">
+                    <label class="mr-2" for="island-trade-good-select" data-bind="text: $root.texts.good.name">Good</label>
+                    <span class="mr-2" data-bind="if: $data.selectedProduct()">
+                        <img class="icon-sm" data-bind="attr: { src: $data.selectedProduct().icon ? $data.selectedProduct().icon : null, alt: $data.selectedProduct().name }" />
+                    </span>
+                    <select id="island-trade-good-select" class="custom-select" data-bind="options: $data.goods, optionsText: e => $data.goodText(e), optionsValue: 'product', value: $data.selectedProduct, valueAllowUnset: true"></select>
+                </div>
+                <!-- ko with: $data.tradeList -->
+                <collapsible params="id: 'island-trade-route-list', heading: $root.texts.tradeRoutes.name, collapsed: false, data: $data, summary: $data.amount, colorSummary: true">
+                    <!-- ko let: {idPrefix: 'island-trade-'} --><!-- ko template: {name: 'trade-list', data: $data} --><!-- /ko --><!-- /ko -->
+                </collapsible>
+                <!-- /ko -->
+            </div>
+        </div>
+    </div>
+</div>

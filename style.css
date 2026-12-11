@@ -1098,3 +1098,30 @@ right connector from last child*/
     border-radius: 3px;
     padding: 2px;
 }
+
+/* Over Production: create trade route tile */
+.ui-create-trade-route .icon-tile {
+    background: #6c757d;
+    border-radius: 6px;
+    padding: 5px;
+}
+
+.ui-create-trade-route:hover .icon-tile {
+    background: #5a6268;
+}
+
+.ui-create-trade-route-plus {
+    position: absolute;
+    right: -4px;
+    bottom: -2px;
+    background: #28a745;
+    color: #fff;
+    border-radius: 50%;
+    padding: 3px;
+    font-size: 10px;
+}
+
+.ui-create-trade-route .ui-fchain-item-count {
+    font-size: 11px;
+    white-space: nowrap;
+}
